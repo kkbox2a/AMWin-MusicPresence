@@ -127,6 +127,7 @@ namespace AMWin_RichPresence {
             discordClient = new(Constants.DiscordClientID, enabled: false, statusDisplayOptions: statusDisplayOptions, logger: logger, preferredClient: preferredDiscordClient);
 
             youtube = new(Constants.YouTubeId, false, statusDisplayOptions, preferredClient: preferredDiscordClient);
+            try { ChromeBridge.Start(); } catch (Exception e) { logger?.Log("Chrome bridge: " + e.GetType().Name); }
             _ = Task.Run(WatchMusic);
             _ = Task.Run(WatchAppleWeb);
 
@@ -221,7 +222,7 @@ namespace AMWin_RichPresence {
         private bool AllowCover() {
             lock (gate) {
                 var cfg = Prefs.Default;
-                return !closed && cfg.EnableDiscordRP && cfg.YouTubeMusic && cfg.EnableRPCoverImages &&
+                return !ChromeBridge.Enabled && !closed && cfg.EnableDiscordRP && cfg.YouTubeMusic && cfg.EnableRPCoverImages &&
                     cfg.UploadCover && UseChrome(true, ActiveApple?.IsPaused == false, cfg.PreferYouTube);
             }
         }

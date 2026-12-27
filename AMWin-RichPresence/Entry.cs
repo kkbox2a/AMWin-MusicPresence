@@ -13,6 +13,9 @@ internal static class Entry {
         }
         // Diagnostics never initialise Discord. Only --art-probe with explicit opt-in can send artwork.
         try {
+            if (args[0] == ChromeBridge.Origin) return ChromeBridge.Forward().GetAwaiter().GetResult();
+            if (args[0] == "--install-bridge") { ChromeBridge.Install(); return 0; }
+            if (args[0] == "--remove-bridge") { ChromeBridge.Unregister(); return 0; }
             if (args[0] == "--shutdown-test") {
                 var test = new App(true);
                 test.InitializeComponent();
@@ -149,6 +152,7 @@ internal static class Entry {
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&
         !YouTubeMusic.IsPlayerApp("Chrome._crx_fake") &&
         !YouTubeMusic.IsPlayerApp("Chrome") &&
+        ChromeBridge.Test() && typeof(ChromeBridge).Assembly.GetManifestResourceStream("Chrome.player.js") != null &&
         CheckTrust() && CheckPwa() &&
         YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya | YouTube Music - 音訊播放中") &&
         !YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya Live | YouTube Music - 音訊播放中") &&

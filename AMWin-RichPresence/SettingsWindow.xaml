@@ -70,6 +70,8 @@
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=AutomaticInstall, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="自動安裝已簽章的更新並重啟（含測試版）"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=UploadCover, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="無歌曲網址時，上傳 YouTube Music 縮圖"/>
                                 <TextBlock Margin="40 0 0 10" FontSize="12" TextWrapping="Wrap" Text="僅上傳裁切後的縮圖至 tmpfiles.org，公開連結預計保留 1 小時。第三方快取可能更久。"/>
+                                <Button Click="SetupChrome" Content="設定 Chrome 擴充功能並開啟資料夾"/>
+                                <TextBlock TextWrapping="Wrap" Margin="0 4 0 10" Text="在 chrome://extensions 開啟開發人員模式，載入此資料夾。設定後會停用第三方縮圖上傳，改用 YouTube 封面與歌曲連結。"/>
                                 <Button Click="UpdateNow" Content="立即檢查更新"/>
                                 <TextBlock
                                     x:Name="SectionTitleGeneral"

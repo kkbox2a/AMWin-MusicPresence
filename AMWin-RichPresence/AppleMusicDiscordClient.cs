@@ -125,7 +125,7 @@ internal class AppleMusicDiscordClient {
 
             if (amInfo.SongUrl != null) {
                 buttons.Add(new Button() {
-                    Label = YouTube ? "YouTube Music" : Localisation.DiscordButton_ListenOnAppleMusic,
+                    Label = YouTube ? "在 YouTube Music 聆聽" : Localisation.DiscordButton_ListenOnAppleMusic,
                     Url = amInfo.SongUrl
                 });
             }

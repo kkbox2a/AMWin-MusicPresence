@@ -269,6 +269,13 @@ internal static class YouTubeMusic {
         var session = sessions[index];
         Verified = verified;
         Source = pwa.Length == 1 ? "PWA" : strict ? "strict tab" : "balanced tab";
+        if (ChromeBridge.Enabled) {
+            var direct = ChromeBridge.Match(media.Title);
+            if (direct != null && tracks.Count(t => t.Title == media.Title) == 1) {
+                id = direct;
+                Source += " / extension";
+            } else if (id == null) CoverStatus = "awaiting extension";
+        }
         bool MayUpload() => allowed != null && allowed() && Properties.Settings.Default.StrictYouTube == strict &&
             session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
         var song = new AppleMusicInfo(media.Title, "", media.AlbumTitle ?? "", media.Artist ?? "") { IsPaused = false };

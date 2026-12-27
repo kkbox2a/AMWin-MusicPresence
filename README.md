@@ -2,7 +2,22 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store 或 Chrome 網頁版）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.9.3) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.10.0) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.10.0 YouTube Music 原始封面與聆聽按鈕
+
+選配的 Chrome 擴充功能支援一般分頁和 Chrome 安裝的 PWA。先播放並確認同步，再切到背景或最小化。取得影片 ID 時，其他人可以在你的 Discord 個人資料按「在 YouTube Music 聆聽」前往同一個版本。封面使用 i.ytimg.com 的 hqdefault.jpg，可能有黑邊。若播放器只回傳專輯圖又沒有可辨識的影片 ID，可能只顯示平台圖示。
+
+### 每台電腦首次設定
+
+1. 透過 OTA 或下載已核對的 EXE，放在固定的個人資料夾。在一般設定按「設定 Chrome 擴充功能並開啟資料夾」。程式會從 EXE 內解出擴充功能，將目前使用者的 Chrome 原生訊息主機註冊到這份 EXE。移動 EXE 後請重新按一次。
+2. 在播放音樂的 Chrome 設定檔打開 chrome://extensions，開啟開發人員模式，選「載入未封裝項目」，選擇上一步的資料夾（%LOCALAPPDATA%\AMWin-MusicPresence\ChromeBridge\Extension）。確認名稱為 AMWin · YouTube Music，ID 為 fjeflhdjdhmknjicppmjmgangidfioag。
+3. 這是未封裝版，桌面 OTA 不會替你在 Chrome 安裝或重新載入擴充功能。日後若擴充功能改版，重新按設定按鈕並在 Chrome 的擴充功能頁按重新載入。
+4. 若要停用，先在 Chrome 停用或移除，再關閉桌面程式並執行 AMWin-MusicPresence.exe --remove-bridge，重開程式。此時舊的第三方縮圖上傳偏好會重新生效，如不需要請先取消勾選。
+
+### 資料流
+
+擴充功能僅注入 https://music.youtube.com/，比對播放列和 Media Session，傳遞歌名、影片 ID 及文件識別碼。透過 Chrome Native Messaging 短暫啟動同一份 EXE，在同一使用者的 Windows 具名管道傳送，不開 TCP 連接埠。桌面程式仍會核對 Windows 播放來源和歌名，並只從格式合格的影片 ID 組成固定網域的封面和連結。啟用原生連線後即使原先勾選上傳，也不使用 tmpfiles.org。Discord 仍會取得顯示的曲目、連結和封面。擴充功能運作獨立於桌面開關，若不想讓它讀取歌名請在 Chrome 停用。請避免同時播放同名的不同版本，關閉分頁時殘留的配對可能保留最多 150 秒。
 
 ## 1.9.3 Chrome 音訊標記修正
 
@@ -84,6 +99,6 @@ Chrome 有時會合併歌名中的連續空白，Windows 則保留原始文字�
 
 Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts/v版本號。發行者使用 -Sign 與本機 Windows CNG 金鑰簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
-診斷參數 --mode-test 回傳 0 表示平衡模式、30 表示嚴格模式。--test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.9.3 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
+診斷參數 --mode-test 回傳 0 表示平衡模式、30 表示嚴格模式。--test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.10.0 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 
 2026-12-27 由 kkbox2a 從 [AMWin-RP v1.6.3](README-UPSTREAM.md) 修改。修改項目包括 YouTube Music 辨識、Discord 來源切換、獨立設定與捷徑、發行建置及簽章更新。保留上游授權與歷史，其他語言的原始文件僅描述上游版本。

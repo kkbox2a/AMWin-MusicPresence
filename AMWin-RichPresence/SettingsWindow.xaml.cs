@@ -26,6 +26,16 @@ namespace AMWin_RichPresence {
             get { return Constants.ValidAppleMusicRegions.Contains(AppleMusicRegion.Text.ToLower()); }
         }
 
+        private void SetupChrome(object sender, RoutedEventArgs e) {
+            try {
+                ChromeBridge.Install();
+                ChromeBridge.Start();
+                Process.Start(new ProcessStartInfo(ChromeBridge.Folder) { UseShellExecute = true });
+            } catch (Exception ex) {
+                System.Windows.MessageBox.Show("無法設定 Chrome 連線。 " + ex.Message);
+            }
+        }
+
         public SettingsWindow() {
             ApplicationThemeManager.ApplySystemTheme();
             SystemThemeWatcher.Watch(this);

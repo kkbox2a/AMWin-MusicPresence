@@ -1,0 +1,63 @@
+(() => {
+  if (globalThis.amwinYtm) return;
+  globalThis.amwinYtm = true;
+  const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+  function videoId(src) {
+    try {
+      const u = new URL(src);
+      if (u.origin !== 'https://i.ytimg.com' || u.username || u.password) return null;
+      return /^\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//.exec(u.pathname)?.[1] ?? null;
+    } catch { return null; }
+  }
+  function track() {
+    const bar = document.querySelector('ytmusic-player-bar');
+    const media = navigator.mediaSession?.metadata;
+    const video = document.querySelector('video.html5-main-video') || document.querySelector('video');
+    if (!bar || !media || !video || video.paused || video.ended) return null;
+    const title = clean(bar.querySelector('.title')?.textContent);
+    if (!title || title.length > 512 || title !== clean(media.title)) return null;
+    const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
+    for (const image of bar.querySelectorAll('img')) {
+      const id = videoId(image.currentSrc);
+      if (id && ids.has(id) && ids.size === 1) return {title, id};
+    }
+    // Album art on other Google image hosts may not contain a video ID.
+    const watch = new URL(location.href);
+    const id = watch.searchParams.get('v');
+    if (watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
+        ids.size === 0 && clean(document.title) === title + ' | YouTube Music') return {title, id};
+    return null;
+  }
+  let bar, last = '', due = 0, busy = false, wake;
+  const observer = new MutationObserver(check);
+  function check() {
+    if (!chrome.runtime?.id) { observer.disconnect(); clearInterval(timer); return; }
+    const node = document.querySelector('ytmusic-player-bar');
+    if (node !== bar) {
+      observer.disconnect(); bar = node;
+      if (node) observer.observe(node, {subtree:true, childList:true, characterData:true,
+        attributes:true, attributeFilter:['title','src','srcset']});
+    }
+    if (busy) return;
+    const song = track();
+    const message = song || {title:'', id:''};
+    const key = JSON.stringify(message);
+    if (!last && !song) return;
+    if (key === last && Date.now() < due) return;
+    clearTimeout(wake);
+    // Coalesce transient mismatches while title, player image and media session change.
+    if (!song && last && key !== last) {
+      wake = setTimeout(() => { if (!busy && !track()) send(message, key); }, 1200);
+    } else send(message, key);
+  }
+  function send(message, key) {
+    if (!chrome.runtime?.id || busy) return;
+    busy = true; last = key;
+    chrome.runtime.sendMessage(message).then(ok => {
+      due = message.id ? Date.now() + (ok ? 55000 : 12000) : Infinity;
+    }, () => { due = Date.now() + 15000; }).finally(() => { busy = false; });
+  }
+  const timer = setInterval(check, 1800);
+  document.addEventListener('visibilitychange', check);
+  check();
+})();
