@@ -9,7 +9,7 @@
       return /^\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//.exec(u.pathname)?.[1] ?? null;
     } catch { return null; }
   }
-  let confirmed, staleId;
+  let confirmed, staleId, suspended = false;
   function track() {
     const bar = document.querySelector('ytmusic-player-bar');
     const media = navigator.mediaSession?.metadata;
@@ -20,8 +20,11 @@
     const base = t => t.replace(/\s+[(（](?:合作演出[：:]|feat\.?\s|ft\.?\s|featuring\s)[^()（）]+[)）]$/i,'');
     if (!song || song.length > 512 || !(title === song || title.endsWith(' - ' + song) ||
         base(title) === song || title === base(song) || base(title).endsWith(' - ' + song))) return null;
-    const identity = JSON.stringify([song, media.artist, media.album, media.artwork[0]?.src]);
-    if (confirmed && confirmed.identity !== identity) {
+    const {artist, album} = media;
+    // Artwork size changes and late metadata do not establish a new track.
+    if (confirmed && (confirmed.song !== song ||
+        (artist && confirmed.artist && artist !== confirmed.artist) ||
+        (album && confirmed.album && album !== confirmed.album))) {
       // The URL and movie_player can lag behind a same-title track change.
       staleId = confirmed.song === song ? confirmed.id : undefined;
       confirmed = null;
@@ -29,8 +32,9 @@
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
     for (const image of bar.querySelectorAll('img')) {
       const id = videoId(image.currentSrc);
-      if (id && ids.has(id) && ids.size === 1) {
+      if (id && id !== staleId && ids.has(id) && ids.size === 1) {
         staleId = undefined;
+        confirmed = {song, artist, album, id};
         return {title:song, id};
       }
     }
@@ -40,16 +44,17 @@
     if (id !== staleId && watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
         ids.size === 0 && clean(document.title) === title + ' | YouTube Music') {
       staleId = undefined;
-      confirmed = {identity, song, id};
+      confirmed = {song, artist, album, id};
       return {title:song, id};
     }
-    if (confirmed && !id && ids.size === 0) return {title:song, id:confirmed.id};
+    if (confirmed && !confirmed.loading && !id && ids.size === 0) return {title:song, id:confirmed.id};
     // A playing track can have album artwork but no trusted video URL.
     return {title:song, id:'', staleId};
   }
   let bar, last = '', due = 0, busy = false, wake, retries = 0;
   const observer = new MutationObserver(check);
   function check() {
+    if (suspended) return;
     if (!chrome.runtime?.id) { observer.disconnect(); clearInterval(timer); return; }
     const node = document.querySelector('ytmusic-player-bar');
     if (node !== bar) {
@@ -70,7 +75,7 @@
     } else send(message, key);
   }
   function send(message, key) {
-    if (!chrome.runtime?.id || busy) return;
+    if (suspended || !chrome.runtime?.id || busy) return;
     if (last !== key) retries = 0;
     busy = true; last = key;
     chrome.runtime.sendMessage(message).then(ok => {
@@ -94,11 +99,15 @@
   checkVersion();
   const timer = setInterval(check, 1800);
   document.addEventListener('visibilitychange', () => { if (last && !document.hidden) due = 0; check(); });
-  document.addEventListener('loadstart', e => { if (e.target?.tagName === 'VIDEO') confirmed = null; }, true);
+  // During reload retain the old identity for comparison, but disable homepage reuse.
+  document.addEventListener('loadstart', e => { if (e.target?.tagName === 'VIDEO' && confirmed) confirmed.loading = true; }, true);
   window.addEventListener('pagehide', () => {
+    suspended = true;
+    clearTimeout(wake);
     confirmed = staleId = undefined;
     if (chrome.runtime?.id && last) chrome.runtime.sendMessage({title:'',id:''}).catch(() => {});
     last = '';
   });
+  window.addEventListener('pageshow', () => { suspended = false; check(); });
   check();
 })();
