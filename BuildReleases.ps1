@@ -1,19 +1,30 @@
-# Run this to generate releases. You need to supply the publish profiles.
-
-dotnet publish AMWin-RichPresence/AMWin-RichPresence.csproj -p:PublishProfile=NoRuntime-arm64
-dotnet publish AMWin-RichPresence/AMWin-RichPresence.csproj -p:PublishProfile=NoRuntime-x64
-dotnet publish AMWin-RichPresence/AMWin-RichPresence.csproj -p:PublishProfile=WithRuntime-arm64
-dotnet publish AMWin-RichPresence/AMWin-RichPresence.csproj -p:PublishProfile=WithRuntime-x64
-
-$projectPath = "AMWin-RichPresence\AMWin-RichPresence.csproj"
-$xml = [xml](Get-Content $projectPath)
-$fileVersion = $xml.Project.PropertyGroup.FileVersion
-
-cd AMWin-RichPresence/bin/Publish
-
-Compress-Archive -Force -Path "arm64-WithRuntime/*" -DestinationPath "AMWin-RichPresence-v$fileVersion-arm64.zip"
-Compress-Archive -Force -Path "x64-WithRuntime/*" -DestinationPath "AMWin-RichPresence-v$fileVersion-x64.zip"
-Compress-Archive -Force -Path "arm64-NoRuntime/AMWin-RichPresence.exe" -DestinationPath "AMWin-RichPresence-v$fileVersion-arm64-NoRuntime.zip"
-Compress-Archive -Force -Path "x64-NoRuntime/AMWin-RichPresence.exe" -DestinationPath "AMWin-RichPresence-v$fileVersion-x64-NoRuntime.zip"
-
-cd ../../..
+# PowerShell 7 on Windows. The signing key is never part of the checkout.
+param([string]$Dotnet = 'dotnet', [switch]$Sign)
+$ErrorActionPreference = 'Stop'
+$out = Join-Path $PSScriptRoot 'artifacts'
+$project = Join-Path $PSScriptRoot 'AMWin-RichPresence'
+& $Dotnet publish $project -c Release -r win-x64 --self-contained true -o $out -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None
+if ($LASTEXITCODE) { throw 'Publish failed' }
+$file = Join-Path $out 'AMWin-MusicPresence.exe'
+function Assert-Checks([string[]]$Options, [int]$Expected=0) {
+    $test = Start-Process -WindowStyle Hidden -FilePath $file -ArgumentList $Options -PassThru -Wait
+    if ($test.ExitCode -ne $Expected) { throw "Failed $Options with $($test.ExitCode)" }
+}
+Assert-Checks @('--test')
+Assert-Checks @('--ui-test')
+$hash = (Get-FileHash $file -Algorithm SHA256).Hash
+"$hash  AMWin-MusicPresence.exe" | Set-Content "$file.sha256" -Encoding ascii
+if ($Sign) {
+    $tag = 'v' + ([Version](Get-Item $file).VersionInfo.FileVersion).ToString(3)
+    $key = [Security.Cryptography.CngKey]::Open('AMWin-MusicPresence-release-v1')
+    $rsa = [Security.Cryptography.RSACng]::new($key)
+    try {
+        if ([Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) -ne (Get-Content "$project/ReleaseKey.txt" -Raw).Trim()) { throw 'Wrong key' }
+        $data = [Text.Encoding]::UTF8.GetBytes($tag + [char]10 + $hash)
+        $sig = $rsa.SignData($data, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pss)
+        [IO.File]::WriteAllBytes("$file.sig",$sig)
+    } finally { $rsa.Dispose(); $key.Dispose() }
+    Assert-Checks @('--verify',$tag)
+    Assert-Checks @('--verify','v0.0.0') 11
+}
+Write-Output "Checks passed. SHA256 $hash"

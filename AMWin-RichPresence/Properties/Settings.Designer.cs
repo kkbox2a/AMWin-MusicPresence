@@ -230,6 +230,39 @@ namespace AMWin_RichPresence.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool YouTubeMusic {
+            get {
+                return ((bool)(this["YouTubeMusic"]));
+            }
+            set {
+                this["YouTubeMusic"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool AutomaticInstall {
+            get {
+                return ((bool)(this["AutomaticInstall"]));
+            }
+            set {
+                this["AutomaticInstall"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool PreferYouTube {
+            get {
+                return ((bool)(this["PreferYouTube"]));
+            }
+            set {
+                this["PreferYouTube"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool CheckForUpdatesOnStartup {
             get {
                 return ((bool)(this["CheckForUpdatesOnStartup"]));

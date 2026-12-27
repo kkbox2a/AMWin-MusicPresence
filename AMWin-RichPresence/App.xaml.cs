@@ -3,7 +3,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json;
+using Prefs = AMWin_RichPresence.Properties.Settings;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -82,7 +82,19 @@ namespace AMWin_RichPresence {
             }
         }
 
-        public App() {
+        public App() : this(false) { }
+
+        internal bool Diagnostic { get; }
+        internal App(bool diagnostic) {
+            Diagnostic = diagnostic;
+            if (diagnostic) {
+                amScraper = null!;
+                discordClient = new(Constants.DiscordClientID, false);
+                youtube = new(Constants.YouTubeId, false);
+                lastFmScrobblerClient = null!;
+                listenBrainzScrobblerClient = null!;
+                return;
+            }
             ApplyLanguagePreference();
 
             // make logger
@@ -109,7 +121,7 @@ namespace AMWin_RichPresence {
 
             // check for updates
             if (AMWin_RichPresence.Properties.Settings.Default.CheckForUpdatesOnStartup) {
-                _ = CheckForUpdates();
+                _ = UpdateLoop();
             }
 
             // start Discord RPC
@@ -117,6 +129,9 @@ namespace AMWin_RichPresence {
             var classicalComposerAsArtist = AMWin_RichPresence.Properties.Settings.Default.ClassicalComposerAsArtist;
             var preferredDiscordClient = (DiscordClientType)AMWin_RichPresence.Properties.Settings.Default.DiscordClientPreference;
             discordClient = new(Constants.DiscordClientID, enabled: false, statusDisplayOptions: statusDisplayOptions, logger: logger, preferredClient: preferredDiscordClient);
+
+            youtube = new(Constants.YouTubeId, false, statusDisplayOptions, preferredClient: preferredDiscordClient);
+            _ = Task.Run(WatchMusic);
 
             // start Last.FM scrobbler
             var amRegion = AMWin_RichPresence.Properties.Settings.Default.AppleMusicRegion;
@@ -135,20 +150,11 @@ namespace AMWin_RichPresence {
             // start Apple Music scraper
             amScraper = new(lastFMApiKey, Constants.RefreshPeriod, classicalComposerAsArtist, AMWin_RichPresence.Properties.Settings.Default.AppleMusicRegion, (newInfo) => {
 
-                // don't update scraper if Apple Music is paused or not open
-                if (newInfo != null && (AMWin_RichPresence.Properties.Settings.Default.ShowRPWhenMusicPaused || !newInfo.IsPaused)) {
-
-                    // Discord RP update
-                    if (AMWin_RichPresence.Properties.Settings.Default.EnableDiscordRP) {
-                        discordClient.Enable();
-                        discordClient.SetPresence(newInfo,
-                            AMWin_RichPresence.Properties.Settings.Default.ShowAppleMusicIcon,
-                            AMWin_RichPresence.Properties.Settings.Default.EnableRPCoverImages,
-                            AMWin_RichPresence.Properties.Settings.Default.ShowAlbumTitle);
-                    } else {
-                        discordClient.Disable();
-                    }
-
+                lock (gate) {
+                    apple = newInfo;
+                    RefreshPresence();
+                }
+                if (newInfo != null && (Prefs.Default.ShowRPWhenMusicPaused || !newInfo.IsPaused)) {
                     // Last.FM scrobble update
                     if (AMWin_RichPresence.Properties.Settings.Default.LastfmEnable) {
                         lastFmScrobblerClient.Scrobbleit(newInfo);
@@ -158,8 +164,6 @@ namespace AMWin_RichPresence {
                     if (AMWin_RichPresence.Properties.Settings.Default.ListenBrainzEnable) {
                         listenBrainzScrobblerClient.Scrobbleit(newInfo);
                     }
-                } else {
-                    discordClient.Disable();
                 }
             }, logger);
         }
@@ -178,16 +182,16 @@ namespace AMWin_RichPresence {
 
         private void Application_Exit(object sender, ExitEventArgs e) {
             taskbarIcon?.Dispose();
-            discordClient.Disable();
+            lock (gate) { closed = true; discordClient.Disable(); youtube.Disable(); }
             logger?.Log("Application finished");
         }
 
         internal void UpdateRPStatusDisplay(AppleMusicDiscordClient.RPStatusDisplayOptions newVal) {
-            discordClient.statusDisplayOptions = newVal;
+            lock (gate) youtube.statusDisplayOptions = discordClient.statusDisplayOptions = newVal;
         }
 
         internal void UpdateDiscordClientPreference(DiscordClientType newClient) {
-            discordClient.SetPreferredClient(newClient);
+            lock (gate) { discordClient.SetPreferredClient(newClient); youtube.SetPreferredClient(newClient); }
         }
 
         internal async Task<bool> UpdateLastfmCreds() {
@@ -208,50 +212,72 @@ namespace AMWin_RichPresence {
             amScraper.composerAsArtist = composerAsArtist;
         }
 
-        internal async Task CheckForUpdates() {
-            try {
-                static int StringVerToInt(string v) {
-                    var verStr = v[1..].Split("b")[0].Replace(".", "").PadRight(4, '0');
-                    return int.Parse(verStr);
+        private readonly object gate = new();
+        private readonly AppleMusicDiscordClient youtube;
+        private AppleMusicInfo? apple, chrome;
+        private volatile bool closed;
+
+        private async Task WatchMusic() {
+            while (!closed) {
+                AppleMusicInfo? next = null;
+                try {
+                    if (Prefs.Default.YouTubeMusic && Prefs.Default.EnableDiscordRP)
+                        next = await YouTubeMusic.ReadAsync();
+                } catch (Exception e) { logger?.Log($"Chrome playback unavailable: {e.GetType().Name}"); }
+                lock (gate) {
+                    chrome = next;
+                    RefreshPresence();
                 }
-
-                if (!Constants.HttpClient.DefaultRequestHeaders.UserAgent.Any()) {
-                    Constants.HttpClient.DefaultRequestHeaders.Add("User-Agent", "AMWin-RP");
-                }
-
-                var result = await Constants.HttpClient.GetStringAsync(Constants.GithubReleasesApiUrl);
-                using var json = JsonDocument.Parse(result);
-
-                var verLocal = Constants.ProgramVersionBase;
-                var verRemote = json.RootElement.GetProperty("name").GetString()!;
-
-                var numverLocal = StringVerToInt(verLocal);
-                var numverRemote = StringVerToInt(verRemote);
-
-                // TODO add support for multiple beta versions (i.e. b1 and b2)
-                if (numverRemote > numverLocal || (numverRemote == numverLocal && verLocal.Contains('b') && !verRemote.Contains('b'))) {
-                    Application.Current.Dispatcher.Invoke((Action)async delegate {
-                        var result = await new MessageBox {
-                            Title = Localisation.Message_AppUpdate_Title,
-                            Content = Localisation.Message_AppUpdate,
-                            IsCloseButtonEnabled = false,
-                            PrimaryButtonText = Localisation.Message_Yes,
-                            SecondaryButtonText = Localisation.Message_No
-                        }.ShowDialogAsync();
-
-                        if (result == MessageBoxResult.Primary) {
-                            Process.Start(new ProcessStartInfo {
-                                FileName = Constants.GithubReleasesUrl,
-                                UseShellExecute = true
-                            });
-                        }
-                    });
-                } else {
-                    logger?.Log("No AMWin-RP updates available.");
-                }
-            } catch (Exception e) {
-                logger?.Log($"Could not check for AMWin-RP updates: {e.Message}");
+                await Task.Delay(3000);
             }
+        }
+
+        internal static bool UseChrome(bool playing, bool applePlaying, bool prefer) =>
+            playing && (!applePlaying || prefer);
+
+        private void RefreshPresence() {
+            if (closed) return;
+            var cfg = Prefs.Default;
+            var useChrome = UseChrome(chrome != null && cfg.YouTubeMusic, apple?.IsPaused == false, cfg.PreferYouTube);
+            var song = useChrome ? chrome : apple;
+            var winner = useChrome ? youtube : discordClient;
+            try {
+                (useChrome ? discordClient : youtube).Disable();
+                if (!cfg.EnableDiscordRP || song == null || (song.IsPaused && !cfg.ShowRPWhenMusicPaused)) {
+                    winner.Disable();
+                    return;
+                }
+                winner.Enable();
+                winner.SetPresence(song, cfg.ShowAppleMusicIcon, cfg.EnableRPCoverImages, cfg.ShowAlbumTitle);
+            } catch (Exception e) { logger?.Log($"Discord unavailable: {e.GetType().Name}"); }
+        }
+
+        private async Task UpdateLoop() {
+            await Task.Delay(15000);
+            while (!closed && Prefs.Default.CheckForUpdatesOnStartup) {
+                await CheckForUpdates(false);
+                await Task.Delay(TimeSpan.FromHours(12));
+            }
+        }
+        private bool checking;
+        internal async Task CheckForUpdates(bool manual) {
+            if (checking) return;
+            checking = true;
+            try {
+                var tag = await Updates.Next();
+                if (tag == null) {
+                    if (manual) System.Windows.MessageBox.Show("已是最新版本。");
+                    return;
+                }
+                if ((manual || !Prefs.Default.AutomaticInstall) &&
+                    System.Windows.MessageBox.Show($"下載並驗證 {tag}，成功後將重新啟動。包含測試版，是否繼續？",
+                     "AMWin-MusicPresence", MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes) return;
+                await Updates.Install(tag);
+                Shutdown();
+            } catch (Exception ex) {
+                logger?.Log($"Update failed: {ex.GetType().Name}");
+                if (manual) System.Windows.MessageBox.Show("更新失敗，請檢查網路、簽章和資料夾權限。");
+            } finally { checking = false; }
         }
     }
 }

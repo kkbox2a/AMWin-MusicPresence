@@ -18,6 +18,7 @@ internal class AppleMusicDiscordClient {
     public RPStatusDisplayOptions statusDisplayOptions;
     DiscordRpcClient? client;
     string discordClientID;
+    bool YouTube => discordClientID == Constants.YouTubeId;
     bool enabled = false;
     Logger? logger;
     int maxStringLength = 127;
@@ -111,7 +112,7 @@ internal class AppleMusicDiscordClient {
                 Details = songName,
                 State = songArtist,
                 Assets = new Assets() {
-                    LargeImageKey = (showBigImage ? amInfo.CoverArtUrl : null) ?? Constants.DiscordAppleMusicImageKey ?? "",
+                    LargeImageKey = (showBigImage ? amInfo.CoverArtUrl : null) ?? (YouTube ? "https://img.icons8.com/color/480/youtube-music.png" : Constants.DiscordAppleMusicImageKey),
                     LargeImageText = songLyrics ?? (showAlbumTitle ? songAlbum : ""),
                     SmallImageKey = "",
                     SmallImageText = ""
@@ -124,7 +125,7 @@ internal class AppleMusicDiscordClient {
 
             if (amInfo.SongUrl != null) {
                 buttons.Add(new Button() {
-                    Label = Localisation.DiscordButton_ListenOnAppleMusic,
+                    Label = YouTube ? "YouTube Music" : Localisation.DiscordButton_ListenOnAppleMusic,
                     Url = amInfo.SongUrl
                 });
             }
@@ -140,7 +141,10 @@ internal class AppleMusicDiscordClient {
                 rp.Buttons = buttons.ToArray();
             }
 
-            if (amInfo.IsPaused) {
+            if (YouTube) {
+                if (showSmallImage && showBigImage && amInfo.CoverArtUrl != null)
+                    rp.Assets.SmallImageKey = "https://img.icons8.com/color/480/youtube-music.png";
+            } else if (amInfo.IsPaused) {
                 rp.Assets.SmallImageKey = Constants.DiscordAppleMusicPauseImageKey ?? "";
             } else if (showSmallImage) {
                 rp.Assets.SmallImageKey = ((!showBigImage || amInfo.CoverArtUrl == null) ? Constants.DiscordAppleMusicPlayImageKey : Constants.DiscordAppleMusicImageKey) ?? "";
@@ -158,7 +162,7 @@ internal class AppleMusicDiscordClient {
                 // the IPC pipe can be down while the client keeps retrying, e.g. Discord
                 // restarting, or the pipe dropping along with a dock change
                 var what = isConnected ? "Set" : "Queued (not connected to Discord)";
-                logger?.Log($"{what} Discord RP:\n{amInfo}");
+                logger?.Log($"{what} Discord RP");
             }
 
             } catch (Exception ex) {

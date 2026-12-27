@@ -39,7 +39,7 @@ namespace AMWin_RichPresence {
 
             Image_GitHub.Source = new BitmapImage(new Uri(imagePath, UriKind.Relative));
             AppleMusicRegion.Text = Properties.Settings.Default.AppleMusicRegion.ToUpper();
-            LastfmPassword.Password = GetLastFMPassword();
+            if (!((App)Application.Current).Diagnostic) LastfmPassword.Password = GetLastFMPassword();
         }
 
         private void CheckBox_RunOnStartup_Click(object sender, RoutedEventArgs e) {
@@ -50,6 +50,8 @@ namespace AMWin_RichPresence {
             }
             SaveSettings();
         }
+
+        private async void UpdateNow(object sender, RoutedEventArgs e) => await ((App)Application.Current).CheckForUpdates(true);
 
         private void CheckBox_CheckForUpdatesOnStartup_Click(object sender, RoutedEventArgs e) {
             SaveSettings();
@@ -313,7 +315,7 @@ namespace AMWin_RichPresence {
         }
 
         private static void SaveSettings() {
-            Properties.Settings.Default.Save();
+            if (!((App)Application.Current).Diagnostic) Properties.Settings.Default.Save();
         }
 
         private void UpdateAppleMusicRegion() {

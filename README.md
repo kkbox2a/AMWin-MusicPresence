@@ -1,59 +1,29 @@
-# AMWin-RP 
-![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([한국어](README-KO.md) | [日本語](README-JA.md) | [Russian](README-RU.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
+# AMWin-MusicPresence
 
-A Discord Rich Presence client for Apple Music's native Windows app.  
-Also includes scrobbling for Last.FM and ListenBrainz.
+在 Discord 桌面版顯示 Apple Music（Microsoft Store）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-<image width=450 src="https://github.com/user-attachments/assets/df5d6a83-4630-4384-b521-bc80c286a499" />
-&nbsp; &nbsp; 
-<image src=https://github.com/user-attachments/assets/ea63ddf1-d822-4ffd-be9d-24e13701fce9 width=300 />
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.7.0) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
 
-## Installation
-AMWin-RP requires Windows 11 24H2 or later.
+## 第一次使用
 
-Builds can be found [here](https://github.com/PKBeam/AMWin-RP/releases).  
+1. 結束舊版 AMWin-RP，停用 PreMiD 的 YouTube Music 活動，避免重複。Discord 桌面版需允許分享活動。
+2. 將 AMWin-MusicPresence.exe 放在個人可寫入的固定資料夾，不用系統管理員權限。首次下載用 PowerShell 的 Get-FileHash 核對 SHA256。沒有 Windows Authenticode 簽章。
+3. 啟動後雙擊系統匣圖示。預設開啟兩種來源，同時播放時優先 Apple Music，可勾選「同時播放時優先顯示 YouTube Music」。暫停 YouTube Music 或失去匹配後，回到 Apple Music 或清除本程式的活動。可在設定中開啟隨 Windows 啟動。
+4. 希望各台自動更新，請保留啟動檢查並勾選「自動安裝已簽章的更新並重啟」。每台首次安裝一次，設定各自獨立。未勾選時會先詢問。也能手動按「立即檢查更新」。
 
-### Which release do I use?
-Pick x64 or ARM64 based on what processor your PC has. (If you have an Intel or AMD CPU, pick the x64 release.)  
+## 來源與隱私
 
-Then there are two files to choose from: the standard one and one marked as `NoRuntime`.
+* Apple Music 沿用上游每 5 秒以 FlaUI 讀取桌面介面，透過 music.apple.com 查封面和連結。歌詞、Last.fm 與 ListenBrainz 沿用上游設定，僅適用於 Apple Music。上游本機日誌可能包含歌曲資訊。
+* YouTube Music 每 3 秒透過 Windows 媒體工作階段找播放中的 Chrome，並以 UI Automation 比對歌曲與視窗或分頁名稱。前景分頁比對文件網址，背景分頁採用播放音訊標記。只在能解析標準 watch?v= 網址時附歌曲連結與 i.ytimg.com 縮圖，其他情況顯示 [Icons8](https://icons8.com/) 圖示。網址只保留影片 ID。未上傳本機圖片。
+* Chrome 可能合併多個播放來源，背景名稱、語系、同名歌曲或網站偽造的標題可能造成漏判或誤判。若有隱私疑慮請取消同步。無須 PWA，建議一般 Chrome 分頁。未測試其他瀏覽器或 PWA。
+* 兩個來源各自使用公開的 Discord Application ID，透過本機 Discord IPC 發出 Listening 活動。不需要 Discord 密碼、Token、瀏覽器擴充或遠端中繼伺服器。無法控制 Discord 對遊戲活動的排序。
 
-If in doubt, use the unlabelled release (i.e. the one without `NoRuntime`).  
-This version works universally, but is larger in size because it bundles the components of .NET that are needed for the app to run.
+## 更新與建置
 
-The `NoRuntime` release is much smaller, but requires you to have the [.NET 10 desktop runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed.  
-If you don't have this runtime installed, the app will prompt you to do it when it opens.
+啟動 15 秒後及每 12 小時檢查此倉庫 GitHub Releases，包含預發行版，讀取 v主版.次版.修訂 格式的較新版本。更新時核對內嵌公鑰、RSA-PSS/SHA-256 簽章與執行檔版本。保留上一版為 .exe.previous。若新版無法正常開啟，關閉程式並將新版移開，將備份改回 AMWin-MusicPresence.exe。請勿改檔名或放入共用可寫目錄。
 
-## Usage
-You need the [Microsoft store version](https://apps.microsoft.com/detail/9PFHDD62MXS1) of Apple Music to use AMWin-RP.  
+Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts。發行者使用 -Sign 與本機 Windows CNG 金鑰簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
-- Open the .exe to start the app.
-- AMWin-RP runs in the background, minimised to the system tray.  
-- Double clicking on the tray icon brings up the settings window.
-  - From here you can adjust individual settings such as run on startup, scrobbling and song detection.  
-- The app can be closed by right-clicking on the tray icon and selecting "Exit".  
-- By default, the Apple Music app must be open and currently playing music (i.e. not paused) in order for Rich Presence to show.
+診斷參數 --test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.7.0 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 
-**Note**: If you use virtual desktops, AMWin-RP and Apple Music must be in the same desktop.  
-This is a technical limitation of the UI Automation library used to scrape the Apple Music client app.
-
-## Scrobbling
-The scrobbler implementation does not support offline Scrobbles, which means any songs you listen to while not connected to the internet will be lost.
-
-### Last.FM
-You will need your own API Key and API Secret from Last.FM.  
-To generate one, go to https://www.last.fm/api and select "Get an API Account."  
-Enter these in the settings menu with your Last.FM username and password.
-
-The Last.FM password is stored in [Windows Credentials Manager](https://support.microsoft.com/en-us/windows/accessing-credential-manager-1b5c916a-6a16-889f-8581-fc16e8165ac0) under your local Windows account.
-
-### ListenBrainz 
-You can scrobble to ListenBrainz by adding your user token in the settings.
-
-## Reporting Bugs
-Before creating a new issue, please make sure your problem does not fall under an existing issue.  
-If you are reporting a problem, please attach any relevant `.log` files (found in `%localappdata%\AMWin-RichPresence`).
-
-Before posting, please double-check the following:
-- The problem isn't already covered by an existing open or closed issue.
-- You have RP display enabled in Discord (Settings > Activity Settings > Activity Privacy > Activity Status).
+2026-12-27 由 kkbox2a 從 [AMWin-RP v1.6.3](README-UPSTREAM.md) 修改。修改項目包括 YouTube Music 辨識、Discord 來源切換、獨立設定與捷徑、發行建置及簽章更新。保留上游授權與歷史，其他語言的原始文件僅描述上游版本。
