@@ -2,11 +2,17 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store 或 Chrome 網頁版）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.10.1) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.11.0) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.11.0 Chrome 擴充功能隨主程式更新
+
+內含 AMWin · YouTube Music 1.1.0。「一般」可開關自動同步、檢查版本或修復。已註冊同一路徑的電腦預設開啟同步。主程式啟動時核驗 EXE 的 RSA-PSS 簽章，舊版 OTA 缺少簽章檔時會從 GitHub 補抓。簽章驗證失敗時不會更新擴充功能。只替換內建檔案，保留上一份 Extension.previous，替換失敗時嘗試還原。若檔案已修改、版本較新或資料夾有其他檔案，可能需先自行檢查。修復會用內建版覆蓋檔案。
+
+擴充功能透過現有本機連線回報版本。啟動 Chrome、播放回報或已開啟的 YouTube Music 頁面閒置檢查（約兩分鐘，背景可能延後）時，舊版可收到重新載入要求。主程式五分鐘內最多要求一次。載入新版後會重新連接已開啟的 YouTube Music 分頁與 PWA。Chrome 停用擴充功能、權限變動或載入錯誤時可能需要手動處理。版本回報只代表最後一次通訊。
 
 ## 1.10.1 雙語歌名
 
-內含擴充功能 1.0.1，修正播放器顯示「本地歌名 - 原名」而 Windows 只提供原名時漏掉封面與連結的情況。已安裝擴充功能 1.0.0 的電腦，請按一次下方設定按鈕重新解出檔案，再至 chrome://extensions 按重新載入。
+內含擴充功能 1.0.1，修正播放器顯示「本地歌名 - 原名」而 Windows 只提供原名時漏掉封面與連結的情況。
 
 ## 1.10.0 YouTube Music 原始封面與聆聽按鈕
 
@@ -14,9 +20,9 @@
 
 ### 每台電腦首次設定
 
-1. 透過 OTA 或下載已核對的 EXE，放在固定的個人資料夾。在一般設定按「設定 Chrome 擴充功能並開啟資料夾」。程式會從 EXE 內解出擴充功能，將目前使用者的 Chrome 原生訊息主機註冊到這份 EXE。移動 EXE 後請重新按一次。
+1. 透過 OTA 或下載已核對的 EXE，放在固定的個人資料夾。在一般設定按「設定或修復並開啟資料夾」。程式會從 EXE 內解出擴充功能，將目前使用者的 Chrome 原生訊息主機註冊到這份 EXE。移動 EXE 後請重新按一次。
 2. 在播放音樂的 Chrome 設定檔打開 chrome://extensions，開啟開發人員模式，選「載入未封裝項目」，選擇上一步的資料夾（%LOCALAPPDATA%\AMWin-MusicPresence\ChromeBridge\Extension）。確認名稱為 AMWin · YouTube Music，ID 為 fjeflhdjdhmknjicppmjmgangidfioag。
-3. 這是未封裝版，桌面 OTA 不會替你在 Chrome 安裝或重新載入擴充功能。日後若擴充功能改版，重新按設定按鈕並在 Chrome 的擴充功能頁按重新載入。
+3. 已經載入 1.0.0 或 1.0.1 的設定檔請在桌面更新完成、檔案已同步後到 chrome://extensions 按一次重新載入。確認顯示 1.1.0，以後同權限的升級可自動重新載入。
 4. 若要停用，先在 Chrome 停用或移除，再關閉桌面程式並執行 AMWin-MusicPresence.exe --remove-bridge，重開程式。此時舊的第三方縮圖上傳偏好會重新生效，如不需要請先取消勾選。
 
 ### 資料流

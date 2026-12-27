@@ -14,7 +14,7 @@ internal static class Entry {
         // Diagnostics never initialise Discord. Only --art-probe with explicit opt-in can send artwork.
         try {
             if (args[0] == ChromeBridge.Origin) return ChromeBridge.Forward().GetAwaiter().GetResult();
-            if (args[0] == "--install-bridge") { ChromeBridge.Install(); return 0; }
+            if (args[0] == "--install-bridge") { Updates.VerifyRunning().GetAwaiter().GetResult(); ChromeBridge.Install(); return 0; }
             if (args[0] == "--remove-bridge") { ChromeBridge.Unregister(); return 0; }
             if (args[0] == "--shutdown-test") {
                 var test = new App(true);

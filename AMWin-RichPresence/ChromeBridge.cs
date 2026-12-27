@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 namespace AMWin_RichPresence;
 
-internal static class ChromeBridge {
+internal static partial class ChromeBridge {
     const string Host = "com.kkbox2a.musicpresence";
     internal const string Origin = "chrome-extension://fjeflhdjdhmknjicppmjmgangidfioag/";
     const string Key = @"Software\Google\Chrome\NativeMessagingHosts\" + Host;
@@ -33,12 +33,8 @@ internal static class ChromeBridge {
     internal static void Install() {
         using (var old = Registry.CurrentUser.OpenSubKey(Key))
             if (old != null && old.GetValue(null) as string != Manifest) throw new IOException("Host name already in use.");
-        Directory.CreateDirectory(Folder);
-        foreach (var name in new[]{"manifest.json","player.js","worker.js"}) {
-            using var input = typeof(ChromeBridge).Assembly.GetManifestResourceStream("Chrome." + name)!;
-            using var output = File.Create(Path.Combine(Folder, name));
-            input.CopyTo(output);
-        }
+        Deploy(Root, true);
+        ready = true;
         File.WriteAllText(Manifest, JsonSerializer.Serialize(new {
             name = Host, description = "AMWin YouTube Music", path = Environment.ProcessPath!,
             type = "stdio", allowed_origins = new[] { Origin }
@@ -54,6 +50,7 @@ internal static class ChromeBridge {
     internal static void Start() {
         if (!Registered()) return;
         Enabled = true;
+        if (Properties.Settings.Default.SyncChrome) Sync();
         if (Interlocked.Exchange(ref started, 1) == 0) _ = Task.Run(Listen);
     }
     private static async Task<byte[]> Read(Stream input, CancellationToken ct) {
@@ -81,7 +78,7 @@ internal static class ChromeBridge {
         await Write(pipe, data, ct);
         var ack = new byte[1];
         await pipe.ReadExactlyAsync(ack, ct);
-        await Write(Console.OpenStandardOutput(), JsonSerializer.SerializeToUtf8Bytes(ack[0] == 1), ct);
+        await Write(Console.OpenStandardOutput(), ack[0] == 2 ? "\"reload\""u8.ToArray() : JsonSerializer.SerializeToUtf8Bytes(ack[0] == 1), ct);
         return 0;
     }
     static async Task Listen() {
@@ -92,8 +89,8 @@ internal static class ChromeBridge {
                 await server.WaitForConnectionAsync();
                 using var timeout = new CancellationTokenSource(2000);
                 var bytes = await Read(server, timeout.Token);
-                bool ok = Enabled && Accept(bytes);
-                await server.WriteAsync(new byte[]{ok ? (byte)1 : (byte)0}, timeout.Token);
+                byte result = Enabled ? Respond(bytes) : (byte)0;
+                await server.WriteAsync(new byte[]{result}, timeout.Token);
             } catch (Exception ex) when (ex is not OutOfMemoryException) { await Task.Delay(150); }
         }
     }
@@ -123,7 +120,7 @@ internal static class ChromeBridge {
     internal static bool Test() {
         var source = Guid.NewGuid();
         byte[] Packet(string title, string id) => JsonSerializer.SerializeToUtf8Bytes(new {source,title,id});
-        return !Accept(Packet("Song","https://example.org/")) && Accept(Packet("Song","1234567890A")) &&
+        return DeploymentTest() && !Accept(Packet("Song","https://example.org/")) && Accept(Packet("Song","1234567890A")) &&
             Match("Song") == "1234567890A" && Match("Other") == null && Accept(Packet("","")) && Match("Song") == null;
     }
 }

@@ -16,7 +16,7 @@ internal static class Updates {
     static readonly HttpClient Http = new() {
         Timeout = TimeSpan.FromMinutes(4), MaxResponseContentBufferSize = 160 * 1024 * 1024
     };
-    static Updates() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("AMWin-MusicPresence/1.10");
+    static Updates() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("AMWin-MusicPresence/1.11");
 
     internal static Version? Parse(string tag) =>
         Regex.IsMatch(tag, @"\Av[0-9]+\.[0-9]+\.[0-9]+\z") &&
@@ -37,6 +37,28 @@ internal static class Updates {
         key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(reader.ReadToEnd()), out _);
         var payload = tag + "\n" + Convert.ToHexString(SHA256.HashData(file));
         return key.VerifyData(Encoding.UTF8.GetBytes(payload), signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
+    }
+
+    // Older updaters verified the EXE but did not retain its detached signature.
+    internal static async Task VerifyRunning() {
+        var tag = "v" + Version.Parse(Constants.ProgramVersionBase[1..]).ToString(3);
+        var exe = Environment.ProcessPath!;
+        using var input = File.OpenRead(exe);
+        var sig = exe + ".sig";
+        if (File.Exists(sig) && new FileInfo(sig).Length == 384 &&
+            Verify(tag, input, File.ReadAllBytes(sig))) return;
+        input.Position = 0;
+        var data = await Http.GetByteArrayAsync($"{Constants.GithubReleasesUrl}/download/{tag}/{FileName}.sig");
+        if (!Verify(tag, input, data)) throw new CryptographicException();
+        try { SaveSignature(sig, data); } catch (IOException) {} catch (UnauthorizedAccessException) {}
+    }
+
+    static void SaveSignature(string path, byte[] data) {
+        var temp = path + "." + Guid.NewGuid().ToString("N");
+        try {
+            File.WriteAllBytes(temp, data);
+            File.Move(temp, path, true);
+        } finally { File.Delete(temp); }
     }
 
     internal static async Task Install(string tag, Func<bool> active) {
@@ -60,6 +82,7 @@ internal static class Updates {
             File.Move(exe, backup, true);
             try {
                 File.Move(stage, exe);
+                SaveSignature(exe + ".sig", signature);
                 if (Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }) == null)
                     throw new InvalidOperationException();
             } catch {

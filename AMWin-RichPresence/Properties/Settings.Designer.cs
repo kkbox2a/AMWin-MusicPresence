@@ -273,6 +273,17 @@ namespace AMWin_RichPresence.Properties {
         }
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool SyncChrome {
+            get {
+                return ((bool)(this["SyncChrome"]));
+            }
+            set {
+                this["SyncChrome"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool AutomaticInstall {
             get {

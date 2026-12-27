@@ -26,8 +26,18 @@ namespace AMWin_RichPresence {
             get { return Constants.ValidAppleMusicRegions.Contains(AppleMusicRegion.Text.ToLower()); }
         }
 
-        private void SetupChrome(object sender, RoutedEventArgs e) {
+        private void SyncChromeChanged(object sender, RoutedEventArgs e) {
+            SaveSettings();
+            if (Properties.Settings.Default.SyncChrome) ChromeBridge.Sync();
+            BridgeStatus.Text = ChromeBridge.Status;
+        }
+        private void CheckChrome(object sender, RoutedEventArgs e) {
+            if (Properties.Settings.Default.SyncChrome) ChromeBridge.Sync();
+            BridgeStatus.Text = ChromeBridge.Status;
+        }
+        private async void SetupChrome(object sender, RoutedEventArgs e) {
             try {
+                await System.Threading.Tasks.Task.Run(Updates.VerifyRunning);
                 ChromeBridge.Install();
                 ChromeBridge.Start();
                 Process.Start(new ProcessStartInfo(ChromeBridge.Folder) { UseShellExecute = true });
@@ -40,6 +50,12 @@ namespace AMWin_RichPresence {
             ApplicationThemeManager.ApplySystemTheme();
             SystemThemeWatcher.Watch(this);
             InitializeComponent();
+            var refresh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            refresh.Tick += (_, _) => BridgeStatus.Text = ChromeBridge.Status;
+            IsVisibleChanged += (_, _) => {
+                refresh.IsEnabled = IsVisible;
+                BridgeStatus.Text = ChromeBridge.Status;
+            };
             DetectionMode.SelectedIndex = Properties.Settings.Default.StrictYouTube ? 1 : 0;
             detectionReady = true;
             InitializeLanguageSelector();

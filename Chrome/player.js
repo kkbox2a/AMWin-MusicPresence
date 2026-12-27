@@ -58,6 +58,14 @@
       due = message.id ? Date.now() + (ok ? 55000 : 12000) : Infinity;
     }, () => { due = Date.now() + 15000; }).finally(() => { busy = false; });
   }
+  // Active playback already reports the worker version with every heartbeat.
+  // Paused tabs can pick up an update without sending any song metadata.
+  function checkVersion() {
+    if (!chrome.runtime?.id) { clearInterval(idle); return; }
+    if (!track()) chrome.runtime.sendMessage({check:true}).catch(() => {});
+  }
+  const idle = setInterval(checkVersion, 120000);
+  checkVersion();
   const timer = setInterval(check, 1800);
   document.addEventListener('visibilitychange', check);
   check();
