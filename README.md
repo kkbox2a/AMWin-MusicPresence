@@ -2,7 +2,11 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.8.0) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.8.1) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.8.1 更新修正
+
+將更新排程及退出流程交由 WPF 介面執行緒處理。從 1.7.0 或 1.8.0 自動更新時，舊程式可能在新版啟動後仍在執行。若出現兩個系統匣圖示，請結束兩個程式，再開啟更新後的檔案一次。修正適用於由 1.8.1 發起的後續更新。
 
 ## 1.8.0 新功能
 
@@ -31,6 +35,6 @@
 
 Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts/v版本號。發行者使用 -Sign 與本機 Windows CNG 金鑰簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
-診斷參數 --test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.8.0 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
+診斷參數 --test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.8.1 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 
 2026-12-27 由 kkbox2a 從 [AMWin-RP v1.6.3](README-UPSTREAM.md) 修改。修改項目包括 YouTube Music 辨識、Discord 來源切換、獨立設定與捷徑、發行建置及簽章更新。保留上游授權與歷史，其他語言的原始文件僅描述上游版本。

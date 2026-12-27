@@ -39,7 +39,7 @@ internal static class Updates {
         return key.VerifyData(Encoding.UTF8.GetBytes(payload), signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
     }
 
-    internal static async Task Install(string tag) {
+    internal static async Task Install(string tag, Func<bool> active) {
         string exe = Environment.ProcessPath!;
         if (Path.GetFileName(exe) != FileName || !(Parse(tag) > Version.Parse(Constants.ProgramVersionBase[1..])))
             throw new InvalidOperationException();
@@ -56,6 +56,7 @@ internal static class Updates {
                     !Equals(Version.Parse(FileVersionInfo.GetVersionInfo(stage).FileVersion!), Parse(tag)))
                     throw new CryptographicException();
             }
+            if (!active()) throw new OperationCanceledException();
             File.Move(exe, backup, true);
             try {
                 File.Move(stage, exe);

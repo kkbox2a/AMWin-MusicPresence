@@ -13,6 +13,14 @@ internal static class Entry {
         }
         // Diagnostics never initialise Discord. Only --art-probe with explicit opt-in can send artwork.
         try {
+            if (args[0] == "--shutdown-test") {
+                var test = new App(true);
+                test.InitializeComponent();
+                test.Dispatcher.BeginInvoke(new Action(async () => {
+                    await Task.Run(async () => await test.Dispatcher.InvokeAsync(() => test.Shutdown(0)));
+                }));
+                return test.Run();
+            }
             if (args[0] == "--ui-test") {
                 System.Globalization.CultureInfo.CurrentUICulture = new("zh-TW");
                 if (Properties.Localisation.Taskbar_Exit_Title != "結束") return 15;

@@ -120,11 +120,6 @@ namespace AMWin_RichPresence {
             }
             logger?.Log($"Using region {AMWin_RichPresence.Properties.Settings.Default.AppleMusicRegion}");
 
-            // check for updates
-            if (AMWin_RichPresence.Properties.Settings.Default.CheckForUpdatesOnStartup) {
-                _ = UpdateLoop();
-            }
-
             // start Discord RPC
             var statusDisplayOptions = (AppleMusicDiscordClient.RPStatusDisplayOptions)AMWin_RichPresence.Properties.Settings.Default.RPDisplayChoice;
             var classicalComposerAsArtist = AMWin_RichPresence.Properties.Settings.Default.ClassicalComposerAsArtist;
@@ -171,6 +166,9 @@ namespace AMWin_RichPresence {
 
         protected override void OnStartup(StartupEventArgs e) {
             base.OnStartup(e);
+            if (Diagnostic) return;
+            // Start after WPF has installed its dispatcher synchronization context.
+            if (Prefs.Default.CheckForUpdatesOnStartup) _ = UpdateLoop();
             taskbarIcon = (TaskbarIcon)FindResource("TaskbarIcon");
             if (e.Args.Contains(OpenSettingsWindowArg, StringComparer.OrdinalIgnoreCase)) {
                 Current.Dispatcher.BeginInvoke(new Action(() => {
@@ -182,6 +180,7 @@ namespace AMWin_RichPresence {
         }
 
         private void Application_Exit(object sender, ExitEventArgs e) {
+            if (Diagnostic) return;
             taskbarIcon?.Dispose();
             lock (gate) { closed = true; discordClient.Disable(); youtube.Disable(); }
             logger?.Log("Application finished");
@@ -286,8 +285,9 @@ namespace AMWin_RichPresence {
                 if ((manual || !Prefs.Default.AutomaticInstall) &&
                     System.Windows.MessageBox.Show($"下載並驗證 {tag}，成功後將重新啟動。包含測試版，是否繼續？",
                      "AMWin-MusicPresence", MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes) return;
-                await Updates.Install(tag);
-                Shutdown();
+                if (closed) return;
+                await Updates.Install(tag, () => !closed);
+                await Dispatcher.InvokeAsync(() => Shutdown());
             } catch (Exception ex) {
                 logger?.Log($"Update failed: {ex.GetType().Name}");
                 if (manual) System.Windows.MessageBox.Show("更新失敗，請檢查網路、簽章和資料夾權限。");

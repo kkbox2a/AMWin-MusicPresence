@@ -14,6 +14,7 @@ function Assert-Checks([string[]]$Options, [int]$Expected=0) {
 }
 Assert-Checks @('--test')
 Assert-Checks @('--ui-test')
+Assert-Checks @('--shutdown-test')
 $hash = (Get-FileHash $file -Algorithm SHA256).Hash
 "$hash  AMWin-MusicPresence.exe" | Set-Content "$file.sha256" -Encoding ascii
 if ($Sign) {
