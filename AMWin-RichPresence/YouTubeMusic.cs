@@ -280,12 +280,9 @@ internal static class YouTubeMusic {
         if (fromBridge) {
             Source = (pwa.Length == 1 ? "PWA" : "Chrome") + " / extension + Windows";
             if (id == null) CoverStatus = "no verified video";
-        } else if (ChromeBridge.Enabled) {
-            var direct = ChromeBridge.Match(media.Title);
-            if (direct != null && tracks.Count(t => t.Title == media.Title) == 1) {
-                id = direct;
-                Source += " / extension";
-            } else if (id == null) CoverStatus = "awaiting extension";
+        } else if (ChromeBridge.Enabled && id == null) {
+            // Never re-use a document rejected above for an ambiguous title or player count.
+            CoverStatus = "awaiting extension";
         }
         bool MayUpload() => allowed != null && allowed() && Properties.Settings.Default.StrictYouTube == strict &&
             session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;

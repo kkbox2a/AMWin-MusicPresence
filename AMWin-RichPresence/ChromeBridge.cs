@@ -125,23 +125,19 @@ internal static partial class ChromeBridge {
             return true;
         }
     }
-    internal static string? Match(string title) {
-        var normalized = Clean(title);
-        lock (gate) {
-            var ids = tracks.Values.Where(v => Environment.TickCount64 - v.Seen < 75000 && v.Id.Length != 0 && v.Title == normalized)
-                .Select(v => v.Id).Distinct().ToArray();
-            return ids.Length == 1 ? ids[0] : null;
-        }
-    }
     internal static bool Test() {
+        var second = Guid.NewGuid();
+        byte[] Other(string title) => JsonSerializer.SerializeToUtf8Bytes(new {source=second,title,id=""});
         var source = Guid.NewGuid();
         byte[] Packet(string title, string id) => JsonSerializer.SerializeToUtf8Bytes(new {source,title,id});
         return DeploymentTest() && !Accept(Packet("Song","https://example.org/")) && Accept(Packet("Song","1234567890A")) &&
             TryPlayback("Song", 1, out var id) && id == "1234567890A" &&
             TryPlayback("Song (合作演出：Artist)", 1, out _) && !TryPlayback("Song (Live)", 1, out _) &&
             !TryPlayback("Other", 1, out _) && !TryPlayback("Song", 2, out _) &&
-            Accept(Packet("Song","")) && TryPlayback("Song", 1, out id) && id == null && Match("Song") == null &&
+            Accept(Packet("Song","")) && TryPlayback("Song", 1, out id) && id == null &&
             Accept(Packet("Song","1234567890A")) &&
-            Match("Song") == "1234567890A" && Match("Other") == null && Accept(Packet("","")) && Match("Song") == null;
+            Accept(Other("Song")) && !TryPlayback("Song", 1, out _) && Accept(Other("")) &&
+            TryPlayback("Song", 1, out id) && id == "1234567890A" &&
+            Accept(Packet("","")) && !TryPlayback("Song", 1, out _);
     }
 }

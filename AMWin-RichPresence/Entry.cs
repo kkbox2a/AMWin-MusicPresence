@@ -150,7 +150,52 @@ internal static class Entry {
             YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - Audio playing" }]) == (0, null);
     }
 
-    static bool Checks() =>
+    static bool RollbackTest() {
+        var root = Directory.CreateTempSubdirectory();
+        try {
+            string file = Path.Combine(root.FullName, "fixture");
+            foreach (bool signed in new[] {false, true}) {
+                File.WriteAllText(file, "old");
+                if (signed) File.WriteAllBytes(file + ".sig", [1]);
+                File.WriteAllText(file + ".next", "new");
+                try {
+                    Updates.ReplaceVerified(file, file + ".next", [2], () => throw new InvalidOperationException());
+                    return false;
+                } catch (InvalidOperationException) { }
+                if (File.ReadAllText(file) != "old" || File.Exists(file + ".sig") != signed ||
+                    signed && File.ReadAllBytes(file + ".sig") is not [1]) return false;
+            }
+            return true;
+        } finally { root.Delete(true); }
+    }
+
+    static bool RegressionChecks() {
+        var retry = new AppleMusicDiscordClient.LinkRefresh();
+        retry.Reset(true, 0);
+        if (retry.Due(5499) || !retry.Due(5500)) return false;
+        retry.Advance(5500);
+        if (retry.Due(12999) || !retry.Due(13000)) return false;
+        retry.Advance(13000);
+        if (retry.Due(40000)) return false;
+        retry.Reset(true, 50000);
+        retry.Reset(false, 51000);
+        var sample = new string('a', 123) + "👩‍💻tail";
+        return !retry.Due(60000) &&
+            AppleMusicDiscordClient.TrimString("Q") == "Q" &&
+            AppleMusicDiscordClient.TrimString(new string('a', 125) + "🎵z") == new string('a', 124) + "..." &&
+            AppleMusicDiscordClient.TrimString(new string('a', 124) + "🎵zz") == new string('a', 124) + "..." &&
+            AppleMusicDiscordClient.TrimString(sample) == new string('a', 123) + "..." &&
+            new AppleMusicInfo("👩‍💻", "", "", "").SongName == "👩‍💻" &&
+            AppleMusicClientScraper.DeduplicatedString("歌") == null &&
+            AppleMusicClientScraper.DeduplicatedString("ABXAB") == null &&
+            AppleMusicClientScraper.DeduplicatedString("星 星") == "星" &&
+            AppleMusicClientScraper.ParseTimeString("1:99") == null &&
+            AppleMusicClientScraper.ParseTimeString("-1:02:03") == 3723 &&
+            AppleMusicClientScraper.ParseSongAlbumArtist("By Artist — Album", true).Item2 == "Album" &&
+            AppleMusicClientScraper.ParseSongAlbumArtist("Artist — A — B", true).Item2 == "A — B";
+    }
+
+    static bool Checks() => RollbackTest() && RegressionChecks() &&
         Properties.Settings.Default.Properties["RPDisplayChoice"].DefaultValue.ToString() == "2" &&
         CheckBalanced() &&
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&

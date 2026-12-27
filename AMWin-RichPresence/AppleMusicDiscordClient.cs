@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Globalization;
 using System.Linq;
 using AMWin_RichPresence;
 using DiscordRPC;
@@ -21,7 +21,7 @@ internal class AppleMusicDiscordClient {
     bool YouTube => discordClientID == Constants.YouTubeId;
     bool enabled = false;
     Logger? logger;
-    int maxStringLength = 127;
+    const int maxStringLength = 127;
     string? songLyrics = null;
     volatile bool isConnected = false;
     DiscordClientType preferredClient;
@@ -44,8 +44,14 @@ internal class AppleMusicDiscordClient {
         }
     }
 
-    private string TrimString(string str, uint maxLength = 127) {
-        return str.Length > maxStringLength ? str.Substring(0, maxStringLength - 1) : str;
+    internal static string TrimString(string str, int limit = maxStringLength) {
+        if (str.Length <= limit) return str;
+        int end = 0;
+        foreach (int start in StringInfo.ParseCombiningCharacters(str)) {
+            if (start > limit - 3) break;
+            end = start;
+        }
+        return str[..end] + "...";
     }
 
     private string GetTrimmedArtistList(AppleMusicInfo amInfo) {
@@ -62,7 +68,6 @@ internal class AppleMusicDiscordClient {
         }
 
         var songName = TrimString(amInfo.SongName);
-        var songSubtitle = amInfo.SongSubTitle.Length > maxStringLength ? amInfo.SongSubTitle.Replace(amInfo.SongArtist, GetTrimmedArtistList(amInfo)) : amInfo.SongSubTitle;
         var songArtist = amInfo.SongArtist.Length > maxStringLength ? GetTrimmedArtistList(amInfo) : amInfo.SongArtist;
         var songAlbum = TrimString(amInfo.SongAlbum);
 
@@ -95,10 +100,7 @@ internal class AppleMusicDiscordClient {
                 break;
         }
 
-        if (ASCIIEncoding.Unicode.GetByteCount(songArtist) > 128) {
-            // TODO fix this to account for multibyte unicode characters
-            songArtist = songArtist.Substring(0, 60) + "...";
-        }
+        songArtist = TrimString(songArtist);
         // update lyrics
         if (AMWin_RichPresence.Properties.Settings.Default.EnableSyncLyrics && amInfo.SyncedLyrics != null) {
             var currentTime = amInfo.CurrentTime != null ? TimeSpan.FromSeconds((int)amInfo.CurrentTime) : (DateTime.UtcNow - (amInfo.PlaybackStart ?? DateTime.UtcNow));
@@ -162,9 +164,18 @@ internal class AppleMusicDiscordClient {
                     var current = new SentTrack(songName, songArtist, songAlbum, amInfo.CoverArtUrl, amInfo.SongUrl,
                         amInfo.PlaybackStart?.Ticks / TimeSpan.TicksPerSecond, amInfo.PlaybackEnd?.Ticks / TimeSpan.TicksPerSecond,
                         showSmallImage, showBigImage, showAlbumTitle, statusDisplayOptions);
-                    if (isConnected && current == sent) return;
+                    long now = Environment.TickCount64;
+                    bool retry = resend.Due(now);
+                    if (isConnected && current == sent && !retry) return;
+                    bool enriched = sent is { Link: null } old && current.Link != null &&
+                        old.Title == current.Title && old.Artist == current.Artist && old.Album == current.Album;
+                    bool changed = sent == null || sent.Link != current.Link || sent.Title != current.Title ||
+                        sent.Artist != current.Artist || sent.Album != current.Album;
                     client.SetPresence(rp);
+                    if (changed) resend.Reset(enriched, now);
+                    else if (retry) resend.Advance(now);
                     sent = current;
+                    if (enriched || retry) logger?.Log(enriched ? "YouTube link added" : "YouTube link refresh");
                 } else client.SetPresence(rp);
                 cleared = false;
                 // the IPC pipe can be down while the client keeps retrying, e.g. Discord
@@ -187,12 +198,29 @@ internal class AppleMusicDiscordClient {
     }
     private sealed record SentTrack(string Title, string Artist, string Album, string? Image, string? Link,
         long? Start, long? End, bool Small, bool Large, bool ShowAlbum, RPStatusDisplayOptions Display);
+    // A text-only IPC update can reach Discord before the video ID. Repeat only
+    // the current enriched presence, never a captured payload from a previous song.
+    internal sealed class LinkRefresh {
+        private int remaining;
+        private long next;
+        internal bool Due(long now) => remaining > 0 && now >= next;
+        internal void Reset(bool enriched, long now) {
+            remaining = enriched ? 2 : 0;
+            next = now + 5500;
+        }
+        internal void Advance(long now) {
+            remaining--;
+            next = now + 7500;
+        }
+    }
+    private readonly LinkRefresh resend = new();
     private SentTrack? sent;
     private bool cleared;
     public void ClearDuringTransition() {
         if (!enabled || cleared) return;
         client?.ClearPresence();
         sent = null;
+        resend.Reset(false, 0);
         cleared = true;
     }
     public void Disable() {
@@ -224,6 +252,8 @@ internal class AppleMusicDiscordClient {
             }
         }
         client = new DiscordRpcClient(discordClientID, pipe: pipe, logger: logger);
+        // YouTube already deduplicates above. Let the two bounded refreshes pass.
+        if (YouTube) client.SkipIdenticalPresence = false;
         client.OnReady += (_, _) => isConnected = true;
         client.OnConnectionFailed += (_, _) => isConnected = false;
         client.OnClose += (_, _) => isConnected = false;
@@ -231,6 +261,7 @@ internal class AppleMusicDiscordClient {
     }
     private void DeinitClient() {
         sent = null;
+        resend.Reset(false, 0);
         isConnected = false;
         if (client != null) {
             client.Deinitialize();

@@ -1,0 +1,55 @@
+﻿const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const code=fs.readFileSync(require.resolve('../Chrome/player.js'),'utf8');
+async function trial(mode){
+ const home='https://music.youtube.com/',a='1234567890A',b='ABCDEFGHIJK';
+ let now=0,check,events=[];
+ let location={href:home+'watch?v='+a},meta={title:'Same',artist:'one',album:'A',artwork:[{src:'https://example.org/album1'}]};
+ let bar={querySelector:()=>({textContent:meta.title}),querySelectorAll:()=>[]};
+ let document={title:'Same | YouTube Music',querySelector:s=>s==='ytmusic-player-bar'?bar:{paused:false},addEventListener(){}};
+ vm.runInNewContext(code,{location,URL,document,navigator:{mediaSession:{metadata:meta}},window:{addEventListener(){}},
+ chrome:{runtime:{id:'test',async sendMessage(m){events.push([now,m.title,m.id]);return true}}},
+ MutationObserver:class{observe(){} disconnect(){}},setInterval(f,ms){if(ms===1800)check=f},clearTimeout(){},
+ setTimeout(){}, Date:{now:()=>now}});
+ const step=async t=>{now=t;check();await new Promise(r=>setImmediate(r))};
+ await new Promise(r=>setImmediate(r));
+ assert.deepEqual(events[0],[0,'Same',a]);
+ meta.artist='two';meta.album='B';meta.artwork[0].src='https://example.org/album2';
+ if(mode==='home')location.href=home;
+ if(mode==='fresh')location.href=home+'watch?v='+b;
+ await step(1800);
+ location.href=home;document.title='YouTube Music';
+ await step(3600);await step(21600);await step(43200);
+ const expected = mode === 'fresh' ? b : '';
+ assert.deepEqual(events.slice(1), [[1800,'Same',expected],[43200,'Same',expected]]);
+}
+
+{
+const code=fs.readFileSync(require.resolve('../Chrome/worker.js'),'utf8');
+let handler,finish,log;
+const runtime={id:'qa',getManifest:()=>({version:'1.1.6'}),onStartup:{addListener(){}},onInstalled:{addListener(){}},
+ onMessage:{addListener(fn){handler=fn}},async sendNativeMessage(host,m){log.push([m.title,m.id]);return true}};
+vm.runInNewContext(code,{chrome:{runtime,scripting:{executeScript(){return new Promise(r=>{finish=()=>r([{documentId:'doc',frameId:0,result:'ABCDEFGHIJK'}])})}}}});
+const sender={id:'qa',origin:'https://music.youtube.com',frameId:0,tab:{id:3},documentId:'doc'};
+let ask=m=>new Promise(r=>handler(m,sender,r));
+async function ordering(){
+ for(let n=1;n<=3;n++)for(const closeEarly of [false,true]){
+ log=[];
+ const pending=ask({title:'First',id:''});
+ if(closeEarly)await ask({title:'',id:''});
+ finish();await pending;
+ if(!closeEarly)await ask({title:'',id:''});
+ assert.deepEqual(log,closeEarly ? [['','']] : [['First','ABCDEFGHIJK'],['','']]);
+ }
+
+ log=[];
+ const stale=ask({title:'Same',id:'',staleId:'ABCDEFGHIJK'});
+ finish();
+ assert.equal(await stale,'pending');
+ assert.deepEqual(log,[['Same','']]);
+}
+(async()=>{
+ for(const mode of ['home','fresh','stale']) await trial(mode);
+ await ordering();
+ console.log('YouTube Music transitions passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
+}

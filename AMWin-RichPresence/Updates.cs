@@ -69,7 +69,6 @@ internal static class Updates {
         var signature = await Http.GetByteArrayAsync(url + ".sig");
         var data = await Http.GetByteArrayAsync(url);
         string stage = exe + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        string backup = exe + ".previous";
         try {
             using (var output = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await output.WriteAsync(data);
@@ -79,16 +78,31 @@ internal static class Updates {
                     throw new CryptographicException();
             }
             if (!active()) throw new OperationCanceledException();
-            File.Move(exe, backup, true);
-            try {
-                File.Move(stage, exe);
-                SaveSignature(exe + ".sig", signature);
+            ReplaceVerified(exe, stage, signature, () => {
                 if (Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }) == null)
                     throw new InvalidOperationException();
-            } catch {
-                File.Move(backup, exe, true);
-                throw;
-            }
+            });
         } finally { File.Delete(stage); }
+    }
+
+    internal static void ReplaceVerified(string exe, string stage, byte[] signature, Action launch) {
+        string backup = exe + ".previous";
+        string side = exe + ".sig";
+        byte[]? previous = File.Exists(side) ? File.ReadAllBytes(side) : null;
+        File.Move(exe, backup, true);
+        bool changed = false;
+        try {
+            File.Move(stage, exe);
+            SaveSignature(side, signature);
+            changed = true;
+            launch();
+        } catch {
+            File.Move(backup, exe, true);
+            if (changed) {
+                if (previous == null) File.Delete(side);
+                else SaveSignature(side, previous);
+            }
+            throw;
+        }
     }
 }

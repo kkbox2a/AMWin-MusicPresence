@@ -9,7 +9,7 @@
       return /^\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//.exec(u.pathname)?.[1] ?? null;
     } catch { return null; }
   }
-  let confirmed;
+  let confirmed, staleId;
   function track() {
     const bar = document.querySelector('ytmusic-player-bar');
     const media = navigator.mediaSession?.metadata;
@@ -21,23 +21,31 @@
     if (!song || song.length > 512 || !(title === song || title.endsWith(' - ' + song) ||
         base(title) === song || title === base(song) || base(title).endsWith(' - ' + song))) return null;
     const identity = JSON.stringify([song, media.artist, media.album, media.artwork[0]?.src]);
-    if (confirmed?.identity !== identity) confirmed = null;
+    if (confirmed && confirmed.identity !== identity) {
+      // The URL and movie_player can lag behind a same-title track change.
+      staleId = confirmed.song === song ? confirmed.id : undefined;
+      confirmed = null;
+    }
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
     for (const image of bar.querySelectorAll('img')) {
       const id = videoId(image.currentSrc);
-      if (id && ids.has(id) && ids.size === 1) return {title:song, id};
+      if (id && ids.has(id) && ids.size === 1) {
+        staleId = undefined;
+        return {title:song, id};
+      }
     }
     // Album art on other Google image hosts may not contain a video ID.
     const watch = new URL(location.href);
     const id = watch.searchParams.get('v');
-    if (watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
+    if (id !== staleId && watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
         ids.size === 0 && clean(document.title) === title + ' | YouTube Music') {
-      confirmed = {identity, id};
+      staleId = undefined;
+      confirmed = {identity, song, id};
       return {title:song, id};
     }
     if (confirmed && !id && ids.size === 0) return {title:song, id:confirmed.id};
     // A playing track can have album artwork but no trusted video URL.
-    return {title:song, id:''};
+    return {title:song, id:'', staleId};
   }
   let bar, last = '', due = 0, busy = false, wake, retries = 0;
   const observer = new MutationObserver(check);
@@ -88,7 +96,7 @@
   document.addEventListener('visibilitychange', () => { if (last && !document.hidden) due = 0; check(); });
   document.addEventListener('loadstart', e => { if (e.target?.tagName === 'VIDEO') confirmed = null; }, true);
   window.addEventListener('pagehide', () => {
-    confirmed = null;
+    confirmed = staleId = undefined;
     if (chrome.runtime?.id && last) chrome.runtime.sendMessage({title:'',id:''}).catch(() => {});
     last = '';
   });

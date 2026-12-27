@@ -41,11 +41,14 @@ async function resolveVideo(message, sender) {
       world:'MAIN',func:playerVideo,args:[message.title]
     });
     if (item?.documentId === sender.documentId && item.frameId === 0 &&
-        typeof item.result === 'string' && /^[A-Za-z0-9_-]{11}$/.test(item.result)) return item.result;
+        item.result !== message.staleId && typeof item.result === 'string' && /^[A-Za-z0-9_-]{11}$/.test(item.result)) return item.result;
   } catch {}
   return '';
 }
 
+// Supersede pending lookups on pagehide. Serialize native sends for one document
+// so a slow old acknowledgement cannot put a cleared song back in the cache.
+const documents = new Map();
 chrome.runtime.onMessage.addListener((m,s,reply) => {
   if (s.id !== chrome.runtime.id || s.origin !== 'https://music.youtube.com' || s.frameId !== 0 ||
       !s.tab || !s.documentId) return;
@@ -55,9 +58,17 @@ chrome.runtime.onMessage.addListener((m,s,reply) => {
   }
   if (typeof m?.title !== 'string' || m.title.length > 512 ||
       typeof m.id !== 'string' || !(m.id === '' || /^[A-Za-z0-9_-]{11}$/.test(m.id) && m.title)) return;
+  const source = s.documentId;
+  const task = {sending:documents.get(source)?.sending};
+  documents.set(source, task);
   resolveVideo(m,s).then(async id => {
-    const accepted = await notify({source:s.documentId,title:m.title,id});
-    reply(accepted && m.title && !id ? 'pending' : accepted);
+    if (task.sending) await task.sending;
+    if (documents.get(source) !== task) return false;
+    task.sending = notify({source,title:m.title,id});
+    const accepted = await task.sending;
+    return accepted && m.title && !id ? 'pending' : accepted;
+  }).then(reply, () => reply(false)).finally(() => {
+    if (documents.get(source) === task) documents.delete(source);
   });
   return true;
 });

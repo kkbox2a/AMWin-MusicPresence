@@ -140,7 +140,7 @@ namespace AMWin_RichPresence {
             var preferredDiscordClient = (DiscordClientType)AMWin_RichPresence.Properties.Settings.Default.DiscordClientPreference;
             discordClient = new(Constants.DiscordClientID, enabled: false, statusDisplayOptions: statusDisplayOptions, logger: logger, preferredClient: preferredDiscordClient);
 
-            youtube = new(Constants.YouTubeId, false, statusDisplayOptions, preferredClient: preferredDiscordClient);
+            youtube = new(Constants.YouTubeId, false, statusDisplayOptions, logger: logger, preferredClient: preferredDiscordClient);
             try { ChromeBridge.Start(); } catch (Exception e) { logger?.Log("Chrome bridge: " + e.GetType().Name); }
             _ = Task.Run(WatchMusic);
             _ = Task.Run(WatchAppleWeb);

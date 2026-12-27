@@ -40,7 +40,7 @@ namespace AMWin_RichPresence {
         private static string Sanitize(string s) {
             if (string.IsNullOrEmpty(s)) return s;
             // Remove common invisible/formatting characters used by Apple Music
-            return Regex.Replace(s, @"[\u200B-\u200F\u202A-\u202E]", "").Trim();
+            return Regex.Replace(s, @"[\u200B\u200E\u200F\u202A-\u202E]", "").Trim();
         }
 
         public override string ToString() {
@@ -92,7 +92,6 @@ namespace AMWin_RichPresence {
             public WebReqFailCounters() { }
         };
 
-        private static readonly Regex ComposerPerformerRegex = new Regex(@"By\s.*?\s\u2014", RegexOptions.Compiled);
 
         public delegate void RefreshHandler(AppleMusicInfo? newInfo);
         string? lastFmApiKey;
@@ -439,69 +438,28 @@ namespace AMWin_RichPresence {
         }
 
         // e.g. parse "-1:30" to 90 seconds
-        private static int? ParseTimeString(string? time) {
-
-            if (string.IsNullOrWhiteSpace(time)) {
+        internal static int? ParseTimeString(string? time) {
+            if (time == null || !Regex.IsMatch(time, @"\A-?[0-9]{1,3}:(?:[0-5][0-9]:)?[0-5][0-9]\z"))
                 return null;
-            }
-
-            // A valid time string should not be the song name (case-insensitive check for common time-like titles)
-            // Most durations are less than an hour, and Apple Music format is usually M:SS or -M:SS
-            if (!Regex.IsMatch(time, @"^-?\d{1,3}:\d{2}$")) {
-                return null;
-            }
-
-            // remove leading "-"
-            string cleanTime = time;
-            if (cleanTime.Contains('-')) {
-                cleanTime = cleanTime.Split('-')[1];
-            }
-
-            var parts = cleanTime.Split(':');
-            if (parts.Length < 2) return null;
-
-            if (int.TryParse(parts[0], out int min) && int.TryParse(parts[1], out int sec)) {
-                return min * 60 + sec;
-            }
-
-            return null;
+            int total = 0;
+            foreach (string part in time.TrimStart('-').Split(':')) total = total * 60 + int.Parse(part);
+            return total;
         }
 
-        private static Tuple<string, string, string?> ParseSongAlbumArtist(string songAlbumArtist, bool composerAsArtist) {
-            string songArtist;
-            string songAlbum;
-            string? songPerformer = null;
-
-            // some classical songs add "By " before the composer's name
-            var songComposerPerformer = ComposerPerformerRegex.Matches(songAlbumArtist);
-            if (songComposerPerformer.Count > 0) {
-                var songComposer = songAlbumArtist.Split(" \u2014 ")[0].Remove(0, 3);
-                songPerformer = songAlbumArtist.Split(" \u2014 ")[1];
-                songArtist = composerAsArtist ? songComposer : songPerformer;
-                songAlbum = songAlbumArtist.Split(" \u2014 ")[2];
-            } else {
-                // U+2014 is the emdash used by the Apple Music app, not the standard "-" character on the keyboard!
-                var songSplit = songAlbumArtist.Split(" \u2014 ");
-                if (songSplit.Length > 1) {
-                    songArtist = songSplit[0];
-                    songAlbum = songSplit[1];
-                } else { // no emdash, probably custom music
-                    // TODO find a better way to handle this?
-                    songArtist = songSplit[0];
-                    songAlbum = songSplit[0];
-                }
-            }
-            return new(songArtist, songAlbum, songPerformer);
+        internal static Tuple<string, string, string?> ParseSongAlbumArtist(string label, bool composerAsArtist) {
+            var parts = label.Split(" — ", 3, StringSplitOptions.None);
+            if (parts.Length == 3 && parts[0].StartsWith("By ", StringComparison.Ordinal) && parts[0].Length > 3)
+                return new(composerAsArtist ? parts[0][3..] : parts[1], parts[2], parts[1]);
+            int split = label.IndexOf(" — ", StringComparison.Ordinal);
+            return split < 0 ? new(label, label, null) : new(label[..split], label[(split + 3)..], null);
         }
 
-        // if the string is duplicated, halve it recursively
-        private static string? DeduplicatedString(string s) {
-            string firstHalf = s.Substring(0, (s.Length + 1) / 2 - 1);
-            string secondHalf = s.Substring((s.Length + 1) / 2);
-            if (firstHalf == secondHalf) {
-                return DeduplicatedString(firstHalf) ?? firstHalf;
-            }
-            return null;
+        internal static string? DeduplicatedString(string s) {
+            int mid = s.Length / 2;
+            if (mid == 0 || s.Length % 2 == 0 || !char.IsWhiteSpace(s[mid]) ||
+                !s.AsSpan(0, mid).SequenceEqual(s.AsSpan(mid + 1))) return null;
+            var half = s[..mid];
+            return DeduplicatedString(half) ?? half;
         }
     }
 
