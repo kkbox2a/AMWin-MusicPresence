@@ -2,7 +2,13 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store 或 Chrome 網頁版）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.11.0) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.11.1) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.11.1 Chrome 安裝精靈
+
+啟用 YouTube Music 且尚未設定本機連線時，首次啟動會顯示精靈。可選擇稍後再說，或按「開始設定」核驗簽章、自動開啟 Chrome 擴充功能頁及資料夾。依畫面提示手動開啟開發人員模式、載入未封裝項目。若 Chrome 不在標準路徑，請手動輸入 chrome://extensions/。
+
+精靈只接受開始設定後收到的內建版本回報。新安裝無須播放歌曲。若已安裝，可按擴充功能卡片的重新載入。等候 30 秒後會顯示排查提示，並繼續偵測。這項檢查確認本機連線，無法辨別同一 Windows 使用者的多個 Chrome 設定檔，也不檢查 Discord 狀態。關閉精靈會保留已套用的設定。
 
 ## 1.11.0 Chrome 擴充功能隨主程式更新
 
@@ -20,7 +26,7 @@
 
 ### 每台電腦首次設定
 
-1. 透過 OTA 或下載已核對的 EXE，放在固定的個人資料夾。在一般設定按「設定或修復並開啟資料夾」。程式會從 EXE 內解出擴充功能，將目前使用者的 Chrome 原生訊息主機註冊到這份 EXE。移動 EXE 後請重新按一次。
+1. 透過 OTA 或下載已核對的 EXE，放在固定的個人資料夾。在一般設定按「Chrome 安裝精靈與修復」→「開始設定」。程式會從 EXE 內解出擴充功能，將目前使用者的 Chrome 原生訊息主機註冊到這份 EXE。移動 EXE 後請重新按一次。
 2. 在播放音樂的 Chrome 設定檔打開 chrome://extensions，開啟開發人員模式，選「載入未封裝項目」，選擇上一步的資料夾（%LOCALAPPDATA%\AMWin-MusicPresence\ChromeBridge\Extension）。確認名稱為 AMWin · YouTube Music，ID 為 fjeflhdjdhmknjicppmjmgangidfioag。
 3. 已經載入 1.0.0 或 1.0.1 的設定檔請在桌面更新完成、檔案已同步後到 chrome://extensions 按一次重新載入。確認顯示 1.1.0，以後同權限的升級可自動重新載入。
 4. 若要停用，先在 Chrome 停用或移除，再關閉桌面程式並執行 AMWin-MusicPresence.exe --remove-bridge，重開程式。此時舊的第三方縮圖上傳偏好會重新生效，如不需要請先取消勾選。

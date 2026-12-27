@@ -35,16 +35,7 @@ namespace AMWin_RichPresence {
             if (Properties.Settings.Default.SyncChrome) ChromeBridge.Sync();
             BridgeStatus.Text = ChromeBridge.Status;
         }
-        private async void SetupChrome(object sender, RoutedEventArgs e) {
-            try {
-                await System.Threading.Tasks.Task.Run(Updates.VerifyRunning);
-                ChromeBridge.Install();
-                ChromeBridge.Start();
-                Process.Start(new ProcessStartInfo(ChromeBridge.Folder) { UseShellExecute = true });
-            } catch (Exception ex) {
-                System.Windows.MessageBox.Show("無法設定 Chrome 連線。 " + ex.Message);
-            }
-        }
+        private void SetupChrome(object sender, RoutedEventArgs e) => ChromeWizard.Open(this);
 
         public SettingsWindow() {
             ApplicationThemeManager.ApplySystemTheme();

@@ -74,7 +74,7 @@
                                 <TextBlock x:Name="BridgeStatus" TextWrapping="Wrap" Margin="0 5 0 5"/>
                                 <StackPanel Orientation="Horizontal">
                                     <Button Click="CheckChrome" Content="檢查擴充功能"/>
-                                    <Button Click="SetupChrome" Margin="8 0 0 0" Content="設定或修復並開啟資料夾"/>
+                                    <Button Click="SetupChrome" Margin="8 0 0 0" Content="Chrome 安裝精靈與修復"/>
                                 </StackPanel>
                                 <TextBlock TextWrapping="Wrap" Margin="0 4 0 10" Text="首次請在 chrome://extensions 載入未封裝項目。1.0.0、1.0.1 請手動重新載入一次。設定後會停用第三方縮圖上傳，改用 YouTube 封面與歌曲連結。"/>
                                 <Button Click="UpdateNow" Content="立即檢查更新"/>

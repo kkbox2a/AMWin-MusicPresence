@@ -172,6 +172,13 @@ namespace AMWin_RichPresence {
             // Start after WPF has installed its dispatcher synchronization context.
             if (Prefs.Default.CheckForUpdatesOnStartup) _ = UpdateLoop();
             taskbarIcon = (TaskbarIcon)FindResource("TaskbarIcon");
+            if (!ChromeBridge.Enabled && Prefs.Default.YouTubeMusic && !Prefs.Default.ChromeIntroSeen) {
+                Current.Dispatcher.BeginInvoke(new Action(() => {
+                    ChromeWizard.Open(null);
+                    Prefs.Default.ChromeIntroSeen = true;
+                    try { Prefs.Default.Save(); } catch (Exception ex) { logger?.Log(ex.GetType().Name); }
+                }));
+            }
             if (e.Args.Contains(OpenSettingsWindowArg, StringComparer.OrdinalIgnoreCase)) {
                 Current.Dispatcher.BeginInvoke(new Action(() => {
                     var settingsWindow = new SettingsWindow();

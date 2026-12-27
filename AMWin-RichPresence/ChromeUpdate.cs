@@ -12,7 +12,9 @@ internal static partial class ChromeBridge {
     static readonly object installLock = new();
     static volatile bool ready;
     static volatile string report = "尚未收到版本", state = "未檢查";
-    static long nextReload;
+    static long nextReload, connections;
+    internal static long Connections => Interlocked.Read(ref connections);
+    internal static bool ConnectedSince(long baseline) => Enabled && Connections > baseline;
     static int syncing;
     static byte[] Resource(string name) {
         using var input = typeof(ChromeBridge).Assembly.GetManifestResourceStream("Chrome." + name)!;
@@ -117,6 +119,7 @@ internal static partial class ChromeBridge {
         }
         if (!Version.TryParse(v.GetString(), out var current)) return 0;
         report = current.ToString();
+        if (current == Bundled) Interlocked.Increment(ref connections);
         if (!ready || !Properties.Settings.Default.SyncChrome) return 1;
         if (current == Bundled) { state = "已同步"; return 1; }
         if (current > Bundled || Environment.TickCount64 < nextReload) return 1;
@@ -127,6 +130,10 @@ internal static partial class ChromeBridge {
     }
 
     static bool DeploymentTest() {
+        var baseline = Connections;
+        if (Respond("{\"check\":true,\"version\":\"0.0.1\"}"u8.ToArray()) != 1 || Connections != baseline) return false;
+        if (Respond(JsonSerializer.SerializeToUtf8Bytes(new { check = true, version = Bundled.ToString() })) != 1 ||
+            Connections != baseline + 1) return false;
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var live = Path.Combine(root, "Extension");
         Directory.CreateDirectory(live);
