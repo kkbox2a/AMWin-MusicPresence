@@ -15,17 +15,18 @@
     const video = document.querySelector('video.html5-main-video') || document.querySelector('video');
     if (!bar || !media || !video || video.paused || video.ended) return null;
     const title = clean(bar.querySelector('.title')?.textContent);
-    if (!title || title.length > 512 || title !== clean(media.title)) return null;
+    const song = clean(media.title);
+    if (!song || song.length > 512 || !(title === song || title.endsWith(' - ' + song))) return null;
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
     for (const image of bar.querySelectorAll('img')) {
       const id = videoId(image.currentSrc);
-      if (id && ids.has(id) && ids.size === 1) return {title, id};
+      if (id && ids.has(id) && ids.size === 1) return {title:song, id};
     }
     // Album art on other Google image hosts may not contain a video ID.
     const watch = new URL(location.href);
     const id = watch.searchParams.get('v');
     if (watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
-        ids.size === 0 && clean(document.title) === title + ' | YouTube Music') return {title, id};
+        ids.size === 0 && clean(document.title) === title + ' | YouTube Music') return {title:song, id};
     return null;
   }
   let bar, last = '', due = 0, busy = false, wake;

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AMWin · YouTube Music",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2VnX0LMTHK6vsZBOrfKn1ZLumL4lL811iCsyEYuvkPGW+W3Zbz/1aJNX49s2u0W+XSEXGUObDKZ530cRgwpIn08yGYnjNjENA2ukSlDADTfAmoaHPScfXNhwdzPVYu81DpS0S3G8dEeTue90Ge9UoHjK2pNO90sZoGMPeCvWddrA5cnrJ0eRgo4dKtCz0GPRS5yOJmh8D/bWl+17s0bjl0PNo2w2N2C/hspUaki6ysXDjGvfYLpmHYS1GUxeDsXzHipczff5NThEJ7paDrvT4QIn4FdkyXQIOxBPJI+ywSCCXpKyJlcEMAQk59ugoqEAaRoAyqweT8+l6tpZFqqkHQIDAQAB",
   "description": "將 YouTube Music 的曲名和影片 ID 傳給本機 AMWin-MusicPresence，直接使用官方封面及歌曲連結。",
   "permissions": [
