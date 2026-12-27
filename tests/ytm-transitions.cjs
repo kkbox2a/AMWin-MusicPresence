@@ -13,6 +13,33 @@ async function trial(mode){
  const step=async t=>{now=t;check();await new Promise(r=>setImmediate(r))};
  await new Promise(r=>setImmediate(r));
  assert.deepEqual(events[0],[0,'Same',a]);
+ if(mode==='return'){
+  meta.title='Same (Live)';document.title=meta.title+' | YouTube Music';
+  await step(1000);
+  assert.deepEqual(events.at(-1),[1000,'Same (Live)','']);
+  meta.title='Same';document.title='Same | YouTube Music';
+  await step(2000);
+  assert.deepEqual(events.at(-1),[2000,'Same',a]);
+  return;
+ }
+ if(mode==='variants'){
+  for (const [stepNo,label] of ['Same (Live)','Same (Remix)','Same Extended','夏 & 雨 👩‍🎤'].entries()){
+   const old=location.href.split('v=')[1],fresh='X123456789'+stepNo;
+   meta.title=label;document.title=label+' | YouTube Music';
+   await step(10000*stepNo+1000);
+   assert.deepEqual(events.at(-1).slice(1),[label,''],'old watch URL attached to '+label);
+   meta.artwork[0].src=bar.src='https://i.ytimg.com/vi/'+old+'/default.jpg';
+   bar.querySelectorAll=()=>[{currentSrc:bar.src}];
+   await step(10000*stepNo+2000);
+   assert.deepEqual(events.at(-1).slice(1),[label,''],'old artwork attached to '+label);
+   meta.artwork[0].src=bar.src='https://i.ytimg.com/vi/'+fresh+'/default.jpg';
+   location.href=home+'watch?v='+fresh;
+   await step(10000*stepNo+3000);
+   assert.deepEqual(events.at(-1).slice(1),[label,fresh]);
+   meta.artwork[0].src='https://example.org/album';
+  }
+  return;
+ }
  if(mode==='restore'){
   hooks.pagehide();
   await step(22000);
@@ -42,7 +69,7 @@ async function trial(mode){
 {
 const code=fs.readFileSync(require.resolve('../Chrome/worker.js'),'utf8');
 let handler,finish,log;
-const runtime={id:'qa',getManifest:()=>({version:'1.1.6'}),onStartup:{addListener(){}},onInstalled:{addListener(){}},
+const runtime={id:'qa',getManifest:()=>({version:'1.1.7'}),onStartup:{addListener(){}},onInstalled:{addListener(){}},
  onMessage:{addListener(fn){handler=fn}},async sendNativeMessage(host,m){log.push([m.title,m.id]);return true}};
 vm.runInNewContext(code,{chrome:{runtime,scripting:{executeScript(){return new Promise(r=>{finish=()=>r([{documentId:'doc',frameId:0,result:'ABCDEFGHIJK'}])})}}}});
 const sender={id:'qa',origin:'https://music.youtube.com',frameId:0,tab:{id:3},documentId:'doc'};
@@ -64,7 +91,7 @@ async function ordering(){
  assert.deepEqual(log,[['Same','']]);
 }
 (async()=>{
- for(const mode of ['home','fresh','stale','reload','restore','resize']) await trial(mode);
+ for(const mode of ['return','variants','home','fresh','stale','reload','restore','resize']) await trial(mode);
  await ordering();
  console.log('YouTube Music transitions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

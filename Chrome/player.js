@@ -9,7 +9,7 @@
       return /^\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//.exec(u.pathname)?.[1] ?? null;
     } catch { return null; }
   }
-  let confirmed, staleId, suspended = false;
+  let confirmed, retired, suspended = false;
   function track() {
     const bar = document.querySelector('ytmusic-player-bar');
     const media = navigator.mediaSession?.metadata;
@@ -25,15 +25,19 @@
     if (confirmed && (confirmed.song !== song ||
         (artist && confirmed.artist && artist !== confirmed.artist) ||
         (album && confirmed.album && album !== confirmed.album))) {
-      // The URL and movie_player can lag behind a same-title track change.
-      staleId = confirmed.song === song ? confirmed.id : undefined;
+      // Title, artwork and watch URL can change in different frames. Keep
+      // the previous identity until a new ID is verified or that track returns.
+      retired = confirmed;
       confirmed = null;
     }
+    const returning = retired && retired.song === song &&
+      (!retired.artist || artist === retired.artist) && (!retired.album || album === retired.album);
+    const staleId = returning ? undefined : retired?.id;
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
     for (const image of bar.querySelectorAll('img')) {
       const id = videoId(image.currentSrc);
       if (id && id !== staleId && ids.has(id) && ids.size === 1) {
-        staleId = undefined;
+        retired = undefined;
         confirmed = {song, artist, album, id};
         return {title:song, id};
       }
@@ -43,7 +47,7 @@
     const id = watch.searchParams.get('v');
     if (id !== staleId && watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
         ids.size === 0 && clean(document.title) === title + ' | YouTube Music') {
-      staleId = undefined;
+      retired = undefined;
       confirmed = {song, artist, album, id};
       return {title:song, id};
     }
@@ -104,7 +108,7 @@
   window.addEventListener('pagehide', () => {
     suspended = true;
     clearTimeout(wake);
-    confirmed = staleId = undefined;
+    confirmed = retired = undefined;
     if (chrome.runtime?.id && last) chrome.runtime.sendMessage({title:'',id:''}).catch(() => {});
     last = '';
   });
