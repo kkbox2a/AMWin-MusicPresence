@@ -19,7 +19,10 @@ internal sealed class AppleMusicBrowser {
         " - 音訊播放中", " - 正在播放音訊", " - 正在播放音效", " - Audio playing"
     };
     private readonly YouTubeMusic.TabTrust trust = new();
-    private record Player(string Key, double Position, double Duration, bool Selected);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hwnd);
+
+    private record Player(string Key, double Position, double Duration, bool Selected, bool Minimized = false);
     private record Album(string? Art, string? Link, double Duration, string Name);
     private (string Title, string Artist, string Album, string Region) track;
     private DateTime retry, lastSeen;
@@ -72,9 +75,16 @@ internal sealed class AppleMusicBrowser {
                 }
                 var doc = window.FindFirst(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
-                if (doc == null || !doc.TryGetCurrentPattern(ValuePattern.Pattern, out var v) ||
-                    !Origin(((ValuePattern)v).Current.Value)) { Reset(); return null; }
-                var path = ((ValuePattern)v).Current.Value;
+                string? path = doc != null && doc.TryGetCurrentPattern(ValuePattern.Pattern, out var v)
+                    ? ((ValuePattern)v).Current.Value : null;
+                if (!string.IsNullOrEmpty(path) && !Origin(path)) { Reset(); return null; }
+                // A minimized Chrome window can keep the previous track's DOM and slider.
+                // Only continue a recently verified, still audible tab. Never establish trust here.
+                if (IsIconic(handle)) {
+                    found = new(key, 0, 0, false, true);
+                    continue;
+                }
+                if (doc == null || string.IsNullOrEmpty(path)) { Reset(); return null; }
                 var country = Regex.Match(path, @"\Ahttps://music\.apple\.com/([a-zA-Z]{2})/");
                 storefront = country.Success ? country.Groups[1].Value : null;
                 var slider = doc.FindFirst(TreeScope.Descendants,
@@ -139,7 +149,8 @@ internal sealed class AppleMusicBrowser {
         region = storefront ?? region.ToLowerInvariant();
         var identity = (media.Title, media.Artist, media.AlbumTitle ?? "", region);
         if (track != identity) {
-            start = !player.Selected && now - lastSeen < TimeSpan.FromSeconds(6) ? now : null;
+            // A new track on a continuously verified tab starts near the detection time.
+            start = !player.Selected && now - lastSeen < TimeSpan.FromMilliseconds(YouTubeMusic.TabTrust.GapMs) ? now : null;
             track = identity;
             album = null;
             duration = 0;
@@ -172,7 +183,7 @@ internal sealed class AppleMusicBrowser {
             song.PlaybackStart = start;
             song.PlaybackEnd = start.Value.AddSeconds(length);
         }
-        Status = (player.Selected ? "player" : "background") +
+        Status = (player.Selected ? "player" : player.Minimized ? "minimized" : "background") +
             (song.CoverArtUrl != null ? " / catalog" : " / icon") +
             (song.PlaybackEnd != null ? " / timeline" : "");
         return song;

@@ -60,6 +60,21 @@ internal static class Entry {
                 }).GetAwaiter().GetResult();
             }
             if (args[0] == "--mode-test") return Properties.Settings.Default.StrictYouTube ? 30 : 0;
+            if (args[0] == "--apple-transition") {
+                return Task.Run(async () => {
+                    var reader = new AppleMusicBrowser();
+                    var initial = await reader.ReadAsync(true, "tw");
+                    if (initial == null || !reader.Status.StartsWith("player")) return 10;
+                    for (int n = 0; n < 32; n++) {
+                        await Task.Delay(1500);
+                        var song = await reader.ReadAsync(true, "tw");
+                        if (song == null || initial.SongName == song.SongName) continue;
+                        if (!reader.Status.StartsWith("minimized")) return 11;
+                        return (song.CoverArtUrl == null ? 1 : 0) + (song.PlaybackEnd == null ? 2 : 0);
+                    }
+                    return 12;
+                }).GetAwaiter().GetResult();
+            }
             if (args[0] == "--apple-probe") {
                 var web = Task.Run(() => new AppleMusicBrowser().ReadAsync(true, "tw")).GetAwaiter().GetResult();
                 if (web == null) return 10;
