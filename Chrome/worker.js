@@ -27,8 +27,10 @@ function playerVideo(expected) {
   const player = document.querySelector('#movie_player');
   const data = player?.getVideoData?.();
   const title = data?.title?.replace(/\s+/g, ' ').trim();
+  const base = t => t.replace(/\s+[(（](?:合作演出[：:]|feat\.?\s|ft\.?\s|featuring\s)[^()（）]+[)）]$/i,'');
   if (player?.getPlayerState?.() !== 1 || !title ||
-      !(title === expected || title.endsWith(' - ' + expected))) return '';
+      !(title === expected || title.endsWith(' - ' + expected) || base(title) === expected ||
+        title === base(expected) || base(title).endsWith(' - ' + expected))) return '';
   return typeof data.video_id === 'string' ? data.video_id : '';
 }
 async function resolveVideo(message, sender) {

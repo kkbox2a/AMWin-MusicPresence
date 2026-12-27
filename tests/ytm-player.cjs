@@ -28,6 +28,12 @@ vm.runInNewContext(fs.readFileSync('Chrome/worker.js','utf8'),context);
 let title='Song';
 context.document={querySelector:()=>({getVideoData:()=>({title,video_id:id}),getPlayerState:()=>1})};
 assert.equal(context.playerVideo('Song'),id);
+title='Song (合作演出：Flo Rida)';
+assert.equal(context.playerVideo('Song'),id);
+assert.deepEqual(exercise('YouTube Music',home,id,false,title),[['Song',id]]);
+for(const label of ['Song (Live)','Song (Remix)','Song Extended']){
+  assert.deepEqual(exercise('YouTube Music',home,id,false,label),[]);
+}
 title='Next';
 assert.equal(context.playerVideo('Song'),'');
 console.log('YouTube Music foreground, homepage, no ID, pause, track mismatch passed');

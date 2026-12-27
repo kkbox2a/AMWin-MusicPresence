@@ -111,13 +111,15 @@ internal static partial class ChromeBridge {
     }
     // One verified document and one Windows player must agree. A missing ID
     // allows text presence only, never a guessed watch URL.
+    private static string WithoutCredit(string s) => Regex.Replace(s,
+        @"\s+[(（](?:合作演出[：:]|feat\.?\s|ft\.?\s|featuring\s)[^()（）]+[)）]\z", "", RegexOptions.IgnoreCase);
     internal static bool TryPlayback(string title, int players, out string? video) {
         video = null;
         if (players != 1) return false;
         var normalized = Clean(title);
         lock (gate) {
             var matches = tracks.Values.Where(v => Environment.TickCount64 - v.Seen < 75000 &&
-                v.Title == normalized).Take(2).ToArray();
+                (v.Title == normalized || WithoutCredit(v.Title) == normalized || v.Title == WithoutCredit(normalized))).Take(2).ToArray();
             if (matches.Length != 1) return false;
             video = matches[0].Id.Length == 0 ? null : matches[0].Id;
             return true;
@@ -136,6 +138,7 @@ internal static partial class ChromeBridge {
         byte[] Packet(string title, string id) => JsonSerializer.SerializeToUtf8Bytes(new {source,title,id});
         return DeploymentTest() && !Accept(Packet("Song","https://example.org/")) && Accept(Packet("Song","1234567890A")) &&
             TryPlayback("Song", 1, out var id) && id == "1234567890A" &&
+            TryPlayback("Song (合作演出：Artist)", 1, out _) && !TryPlayback("Song (Live)", 1, out _) &&
             !TryPlayback("Other", 1, out _) && !TryPlayback("Song", 2, out _) &&
             Accept(Packet("Song","")) && TryPlayback("Song", 1, out id) && id == null && Match("Song") == null &&
             Accept(Packet("Song","1234567890A")) &&

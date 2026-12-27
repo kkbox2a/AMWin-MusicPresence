@@ -17,7 +17,9 @@
     if (!bar || !media || !video || video.paused || video.ended) return null;
     const title = clean(bar.querySelector('.title')?.textContent);
     const song = clean(media.title);
-    if (!song || song.length > 512 || !(title === song || title.endsWith(' - ' + song))) return null;
+    const base = t => t.replace(/\s+[(（](?:合作演出[：:]|feat\.?\s|ft\.?\s|featuring\s)[^()（）]+[)）]$/i,'');
+    if (!song || song.length > 512 || !(title === song || title.endsWith(' - ' + song) ||
+        base(title) === song || title === base(song) || base(title).endsWith(' - ' + song))) return null;
     const identity = JSON.stringify([song, media.artist, media.album, media.artwork[0]?.src]);
     if (confirmed?.identity !== identity) confirmed = null;
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
