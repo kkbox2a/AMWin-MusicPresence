@@ -60,6 +60,11 @@ internal static class Entry {
                 }).GetAwaiter().GetResult();
             }
             if (args[0] == "--mode-test") return Properties.Settings.Default.StrictYouTube ? 30 : 0;
+            if (args[0] == "--apple-probe") {
+                var web = Task.Run(() => new AppleMusicBrowser().ReadAsync(true, "tw")).GetAwaiter().GetResult();
+                if (web == null) return 10;
+                return (web.CoverArtUrl == null ? 1 : 0) + (web.PlaybackEnd == null ? 2 : 0);
+            }
             if (args[0] == "--probe") {
                 var song = Task.Run(YouTubeMusic.ReadAsync).GetAwaiter().GetResult();
                 if (song == null) return 10;
@@ -127,6 +132,16 @@ internal static class Entry {
         YouTubeMusic.VideoId("https://music.youtube.com.example/watch?v=0123456789A") == null &&
         CoverHost.Direct("https://tmpfiles.org.evil/abcd1234/cover.png","") == null &&
         CoverHost.Direct("https://tmpfiles.org/abcd1234/cover.png","https://tmpfiles.org/dl/1234567890.12345678/other/cover.png") == null &&
+        Properties.Settings.Default.Properties["EnableAppleWeb"] != null &&
+        App.SelectApple(new("desktop", "", "", "") { IsPaused = false }, new("web", "", "", "") { IsPaused = false })?.SongName == "desktop" &&
+        App.SelectApple(new("desktop", "", "", ""), new("web", "", "", "") { IsPaused = false })?.SongName == "web" &&
+        AppleMusicBrowser.Origin("https://music.apple.com/tw/new") &&
+        !AppleMusicBrowser.Origin("https://music.apple.com.evil.example/") &&
+        !AppleMusicBrowser.Origin("https://music.apple.com@example.org/") &&
+        AppleMusicBrowser.Artwork("https://is1-ssl.mzstatic.com/image/thumb/track/100x100bb.jpg") &&
+        !AppleMusicBrowser.Artwork("https://is1-ssl.mzstatic.com.example.org/image/thumb/track/100x100bb.jpg") &&
+        AppleMusicBrowser.AppleTab("\u200eApple Music - 網頁播放器") &&
+        !AppleMusicBrowser.AppleTab("Other Apple Music") &&
         App.NormalizeLanguageCode("zh-TW") == "zh-TW" && App.UseChrome(true, false, false) && !App.UseChrome(true, true, false) &&
         App.UseChrome(true, true, true) && !App.UseChrome(false, false, true) &&
         Updates.Parse("v1.10.0") > Updates.Parse("v1.9.9") && Updates.Parse("v2.0.0/..") == null &&

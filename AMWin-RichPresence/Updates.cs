@@ -16,7 +16,7 @@ internal static class Updates {
     static readonly HttpClient Http = new() {
         Timeout = TimeSpan.FromMinutes(4), MaxResponseContentBufferSize = 160 * 1024 * 1024
     };
-    static Updates() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("AMWin-MusicPresence/1.8");
+    static Updates() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("AMWin-MusicPresence/1.9");
 
     internal static Version? Parse(string tag) =>
         Regex.IsMatch(tag, @"\Av[0-9]+\.[0-9]+\.[0-9]+\z") &&

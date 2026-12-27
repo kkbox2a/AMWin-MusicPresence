@@ -57,6 +57,8 @@
                         <ScrollViewer x:Name="ScrollViewerSettings" VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="ScrollViewerTop" Orientation="Vertical" Margin="20 0 25 20">
                                 <!-- General settings -->
+                                <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=EnableAppleWeb, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同步 Apple Music 網頁版（Chrome）"/>
+                                <TextBlock TextWrapping="Wrap" Text="播放時請先選取分頁。顯示封面時會向 Apple 查詢歌名與演出者。"/>
                                 <TextBlock Margin="0 12 0 4" FontWeight="SemiBold" Text="YouTube Music 辨識模式"/>
                                 <ComboBox x:Name="DetectionMode" HorizontalAlignment="Left" MinWidth="210" SelectionChanged="DetectionChanged">
                                     <ComboBoxItem Content="平衡模式（預設）"/>

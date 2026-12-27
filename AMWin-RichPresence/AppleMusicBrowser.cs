@@ -1,0 +1,180 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+using Windows.Media.Control;
+
+namespace AMWin_RichPresence;
+
+// One instance per polling loop. Only a foreground Apple player can establish tab identity.
+internal sealed class AppleMusicBrowser {
+    private static readonly HttpClient http = new(new HttpClientHandler {
+        AllowAutoRedirect = false, UseCookies = false
+    }) { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 512 * 1024 };
+    private static readonly string[] markers = {
+        " - 音訊播放中", " - 正在播放音訊", " - 正在播放音效", " - Audio playing"
+    };
+    private readonly YouTubeMusic.TabTrust trust = new();
+    private record Player(string Key, double Position, double Duration, bool Selected);
+    private record Album(string? Art, string? Link, double Duration, string Name);
+    private (string Title, string Artist, string Album, string Region) track;
+    private DateTime retry, lastSeen;
+    private DateTime? start;
+    private double duration;
+    private Album? album;
+    private string? storefront;
+    internal string Status { get; private set; } = "idle";
+    internal void Reset() {
+        trust.Reset();
+        storefront = null;
+        start = null;
+        Status = "idle";
+    }
+
+    internal static bool Origin(string url) => Regex.IsMatch(url, @"\Ahttps://music\.apple\.com(?:/|\z)");
+    internal static bool Artwork(string url) =>
+        Regex.IsMatch(url, @"\Ahttps://is[0-9]+(?:-ssl)?\.mzstatic\.com/image/thumb/[a-zA-Z0-9._~%/-]+\z");
+    private static string Clean(string value) =>
+        Regex.Replace(value.Replace("\u200e", "").Replace("\u200f",""), @"\s+", " ").Trim();
+    internal static bool AppleTab(string value) {
+        var name = Clean(value);
+        return name == "Apple Music" || name.StartsWith("Apple Music - ", StringComparison.Ordinal) ||
+            name.EndsWith(" - Apple Music", StringComparison.Ordinal) || name.EndsWith(" on Apple Music", StringComparison.Ordinal);
+    }
+
+    private Player? Find(string title) {
+        var ids = Process.GetProcessesByName("chrome").Select(p => { using (p) return p.Id; }).ToList();
+        Player? found = null;
+        int audible = 0;
+        foreach (var handle in Win32.GetTopLevelWindows(ids)) {
+            var window = AutomationElement.FromHandle(handle);
+            if (window.Current.ClassName != "Chrome_WidgetWin_1") continue;
+            var strip = window.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Tab));
+            if (strip == null) continue;
+            foreach (AutomationElement tab in strip.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))) {
+                if (tab.Current.ClassName != "Tab" || tab.Current.ProcessId != window.Current.ProcessId) continue;
+                string name = Clean(tab.Current.Name);
+                var suffix = markers.FirstOrDefault(m => name.EndsWith(m, StringComparison.Ordinal));
+                if (suffix == null) continue;
+                if (++audible > 1) { Reset(); return null; }
+                if (!AppleTab(name[..^suffix.Length]) ||
+                    !tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var pattern)) continue;
+                var key = $"{window.Current.ProcessId}/{handle}/{string.Join(".", tab.GetRuntimeId())}";
+                if (!((SelectionItemPattern)pattern).Current.IsSelected) {
+                    found = new(key, 0, 0, false);
+                    continue;
+                }
+                var doc = window.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+                if (doc == null || !doc.TryGetCurrentPattern(ValuePattern.Pattern, out var v) ||
+                    !Origin(((ValuePattern)v).Current.Value)) { Reset(); return null; }
+                var path = ((ValuePattern)v).Current.Value;
+                var country = Regex.Match(path, @"\Ahttps://music\.apple\.com/([a-zA-Z]{2})/");
+                storefront = country.Success ? country.Groups[1].Value : null;
+                var slider = doc.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "playback-progress"));
+                if (slider == null || !slider.TryGetCurrentPattern(RangeValuePattern.Pattern, out var range)) return null;
+                // Match the now-playing title, not a result elsewhere in the library.
+                var container = TreeWalker.ControlViewWalker.GetParent(slider);
+                bool matches = false;
+                for (int depth = 0; depth < 5 && container != null && container.Current.ControlType != ControlType.Document; depth++) {
+                    if (container.FindFirst(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.NameProperty, Clean(title))) != null) {
+                        matches = true;
+                        break;
+                    }
+                    container = TreeWalker.ControlViewWalker.GetParent(container);
+                }
+                if (!matches) return null;
+                var info = ((RangeValuePattern)range).Current;
+                found = new(key, info.Value, info.Maximum, true);
+            }
+        }
+        return found != null && trust.Match(found.Key, found.Selected, Environment.TickCount64) ? found : null;
+    }
+
+    private static string Field(JsonElement row, string name) =>
+        row.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+
+    private static async Task<Album?> Lookup(string title, string artist, string collection, string region) {
+        if (!Regex.IsMatch(region, @"\A[a-zA-Z]{2}\z") || title.Length + artist.Length > 300) return null;
+        var term = Uri.EscapeDataString(artist + " " + title);
+        var url = $"https://itunes.apple.com/search?media=music&entity=song&country={region}&limit=10&term={term}";
+        using var json = JsonDocument.Parse(await http.GetStringAsync(url));
+        foreach (var row in json.RootElement.GetProperty("results").EnumerateArray()) {
+            if (!Clean(Field(row, "trackName")).Equals(Clean(title), StringComparison.OrdinalIgnoreCase) ||
+                !Clean(Field(row, "artistName")).Equals(Clean(artist), StringComparison.OrdinalIgnoreCase) ||
+                (collection.Length > 0 && !Clean(Field(row,"collectionName")).Equals(Clean(collection), StringComparison.OrdinalIgnoreCase))) continue;
+            string art = Field(row, "artworkUrl100");
+            string link = Field(row, "trackViewUrl");
+            double seconds = row.TryGetProperty("trackTimeMillis", out var time) && time.TryGetDouble(out var ms) ? ms/1000 : 0;
+            return new(Artwork(art) ? art.Replace("100x100bb.jpg","600x600bb.jpg") : null,
+                Origin(link) ? link.Split('&')[0] : null, seconds, Field(row, "collectionName"));
+        }
+        return null;
+    }
+
+    internal async Task<AppleMusicInfo?> ReadAsync(bool artwork, string region) {
+        Status = "idle";
+        var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+        var playing = manager.GetSessions().Where(s => s.SourceAppUserModelId == "Chrome" &&
+            s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing).ToArray();
+        if (playing.Length != 1) {
+            if (playing.Length > 1) Reset();
+            start = null;
+            return null;
+        }
+        var session = playing[0];
+        var media = await session.TryGetMediaPropertiesAsync();
+        if (media == null || string.IsNullOrWhiteSpace(media.Title) || string.IsNullOrWhiteSpace(media.Artist)) return null;
+        var player = Find(media.Title);
+        if (player == null) { start = null; return null; }
+        var now = DateTime.UtcNow;
+        region = storefront ?? region.ToLowerInvariant();
+        var identity = (media.Title, media.Artist, media.AlbumTitle ?? "", region);
+        if (track != identity) {
+            start = !player.Selected && now - lastSeen < TimeSpan.FromSeconds(6) ? now : null;
+            track = identity;
+            album = null;
+            duration = 0;
+        }
+        lastSeen = now;
+        if (player.Selected && player.Position >= 0 && player.Position <= 86400) {
+            var sample = now.AddSeconds(-player.Position);
+            if (start == null || Math.Abs((sample-start.Value).TotalSeconds) > 2) start = sample;
+            duration = player.Duration;
+        }
+        if (artwork && album == null && now >= retry) {
+            retry = now.AddSeconds(5);
+            try {
+                album = await Lookup(track.Title, track.Artist, track.Album, region);
+                if (album == null) album = new(null, null, 0, "");
+            } catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException) {
+                retry = now.AddMinutes(1);
+            }
+            var current = await session.TryGetMediaPropertiesAsync();
+            if (current?.Title != track.Title || current.Artist != track.Artist ||
+                session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                return null;
+        }
+        var name = track.Album.Length == 0 && artwork ? album?.Name ?? "" : track.Album;
+        var song = new AppleMusicInfo(track.Title, "", name, track.Artist) {
+            IsPaused = false, CoverArtUrl = artwork ? album?.Art : null, SongUrl = artwork ? album?.Link : null
+        };
+        var length = duration > 0 ? duration : album?.Duration ?? 0;
+        if (start.HasValue && length is > 0 and <= 86400 && start.Value.AddSeconds(length) > DateTime.UtcNow) {
+            song.PlaybackStart = start;
+            song.PlaybackEnd = start.Value.AddSeconds(length);
+        }
+        Status = (player.Selected ? "player" : "background") +
+            (song.CoverArtUrl != null ? " / catalog" : " / icon") +
+            (song.PlaybackEnd != null ? " / timeline" : "");
+        return song;
+    }
+}

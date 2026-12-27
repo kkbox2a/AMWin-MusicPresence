@@ -128,6 +128,7 @@ namespace AMWin_RichPresence {
 
             youtube = new(Constants.YouTubeId, false, statusDisplayOptions, preferredClient: preferredDiscordClient);
             _ = Task.Run(WatchMusic);
+            _ = Task.Run(WatchAppleWeb);
 
             // start Last.FM scrobbler
             var amRegion = AMWin_RichPresence.Properties.Settings.Default.AppleMusicRegion;
@@ -214,14 +215,43 @@ namespace AMWin_RichPresence {
 
         private readonly object gate = new();
         private readonly AppleMusicDiscordClient youtube;
-        private AppleMusicInfo? apple, chrome;
+        private AppleMusicInfo? apple, chrome, webApple;
         private volatile bool closed;
 
         private bool AllowCover() {
             lock (gate) {
                 var cfg = Prefs.Default;
                 return !closed && cfg.EnableDiscordRP && cfg.YouTubeMusic && cfg.EnableRPCoverImages &&
-                    cfg.UploadCover && UseChrome(true, apple?.IsPaused == false, cfg.PreferYouTube);
+                    cfg.UploadCover && UseChrome(true, ActiveApple?.IsPaused == false, cfg.PreferYouTube);
+            }
+        }
+
+        internal static AppleMusicInfo? SelectApple(AppleMusicInfo? desktop, AppleMusicInfo? browser) =>
+            desktop?.IsPaused == false ? desktop : browser ?? desktop;
+
+        private AppleMusicInfo? ActiveApple => SelectApple(apple, Prefs.Default.EnableAppleWeb ? webApple : null);
+
+        private async Task WatchAppleWeb() {
+            var browser = new AppleMusicBrowser();
+            string? previous = null;
+            while (!closed) {
+                var cfg = Prefs.Default;
+                AppleMusicInfo? next = null;
+                try {
+                    if (cfg.EnableDiscordRP && cfg.EnableAppleWeb)
+                        next = await browser.ReadAsync(cfg.EnableRPCoverImages, cfg.AppleMusicRegion);
+                    else browser.Reset();
+                } catch (Exception) { browser.Reset(); }
+                if (previous != browser.Status) {
+                    previous = browser.Status;
+                    logger?.Log("Apple Music web: " + previous);
+                }
+                lock (gate) {
+                    var changed = webApple != null || next != null;
+                    webApple = next;
+                    if (changed) RefreshPresence();
+                }
+                await Task.Delay(next == null ? 2500 : 1500);
             }
         }
 
@@ -253,8 +283,8 @@ namespace AMWin_RichPresence {
         private void RefreshPresence() {
             if (closed) return;
             var cfg = Prefs.Default;
-            var useChrome = UseChrome(chrome != null && cfg.YouTubeMusic, apple?.IsPaused == false, cfg.PreferYouTube);
-            var song = useChrome ? chrome : apple;
+            var useChrome = UseChrome(chrome != null && cfg.YouTubeMusic, ActiveApple?.IsPaused == false, cfg.PreferYouTube);
+            var song = useChrome ? chrome : ActiveApple;
             var winner = useChrome ? youtube : discordClient;
             try {
                 (useChrome ? discordClient : youtube).Disable();

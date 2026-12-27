@@ -230,6 +230,17 @@ namespace AMWin_RichPresence.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool EnableAppleWeb {
+            get {
+                return ((bool)(this["EnableAppleWeb"]));
+            }
+            set {
+                this["EnableAppleWeb"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool YouTubeMusic {
             get {
                 return ((bool)(this["YouTubeMusic"]));
