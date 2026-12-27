@@ -53,6 +53,9 @@ chrome.runtime.onMessage.addListener((m,s,reply) => {
   }
   if (typeof m?.title !== 'string' || m.title.length > 512 ||
       typeof m.id !== 'string' || !(m.id === '' || /^[A-Za-z0-9_-]{11}$/.test(m.id) && m.title)) return;
-  resolveVideo(m,s).then(id => notify({source:s.documentId,title:m.title,id})).then(reply);
+  resolveVideo(m,s).then(async id => {
+    const accepted = await notify({source:s.documentId,title:m.title,id});
+    reply(accepted && m.title && !id ? 'pending' : accepted);
+  });
   return true;
 });

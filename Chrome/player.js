@@ -37,7 +37,7 @@
     // A playing track can have album artwork but no trusted video URL.
     return {title:song, id:''};
   }
-  let bar, last = '', due = 0, busy = false, wake;
+  let bar, last = '', due = 0, busy = false, wake, retries = 0;
   const observer = new MutationObserver(check);
   function check() {
     if (!chrome.runtime?.id) { observer.disconnect(); clearInterval(timer); return; }
@@ -61,8 +61,16 @@
   }
   function send(message, key) {
     if (!chrome.runtime?.id || busy) return;
+    if (last !== key) retries = 0;
     busy = true; last = key;
     chrome.runtime.sendMessage(message).then(ok => {
+      if (ok === 'pending' && retries < 3) {
+        const wait = [800, 1600, 3200][retries++];
+        due = Date.now() + wait;
+        setTimeout(check, wait + 10);
+        return;
+      }
+      if (ok === true) retries = 0;
       due = message.title ? Date.now() + (ok ? 20000 : 8000) : Infinity;
     }, () => { due = Date.now() + 15000; }).finally(() => { busy = false; });
   }
