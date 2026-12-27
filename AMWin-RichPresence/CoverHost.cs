@@ -22,6 +22,8 @@ internal sealed class CoverHost {
     private record Item(string Page, DateTime Expires, string? Direct, DateTime Refresh);
     private readonly Dictionary<string, Item> cache = new();
     private DateTime retry;
+    private string? lastHash;
+    private byte[]? lastPng;
     private static readonly Regex PagePattern = new(@"\Ahttps://tmpfiles\.org/([a-zA-Z0-9_-]{5,40})/cover\.png\z");
     internal static string? Direct(string page, string html) {
         var match = PagePattern.Match(page);
@@ -54,8 +56,13 @@ internal sealed class CoverHost {
         using var input = await thumbnail.OpenReadAsync();
         if (input.Size is 0 or > 2097152) return null;
         using var stream = input.AsStreamForRead();
-        var png = Square(stream);
-        return await Publish(png, allowed);
+        var raw = Convert.ToHexString(SHA256.HashData(stream));
+        if (raw != lastHash || lastPng == null) {
+            stream.Position = 0;
+            lastPng = Square(stream);
+            lastHash = raw;
+        }
+        return await Publish(lastPng, allowed);
     }
 
     internal async Task<string?> Publish(byte[] png, Func<bool> allowed) {
@@ -63,7 +70,7 @@ internal sealed class CoverHost {
         var now = DateTime.UtcNow;
         if (!allowed() || now < retry) return null;
         if (!cache.TryGetValue(key, out var item) || item.Expires <= now) {
-            retry = now.AddMinutes(2);
+            retry = now.AddSeconds(30);
             using var form = new MultipartFormDataContent();
             var file = new ByteArrayContent(png);
             file.Headers.ContentType = new("image/png");
@@ -78,7 +85,7 @@ internal sealed class CoverHost {
             item = cache[key] = new(page, now.AddMinutes(55), null, now);
         }
         if (item.Refresh > now) return item.Direct;
-        retry = now.AddMinutes(1);
+        retry = now.AddSeconds(15);
         var link = Direct(item.Page, await http.GetStringAsync(item.Page));
         if (link == null || !allowed()) return null;
         var check = await http.GetByteArrayAsync(link);

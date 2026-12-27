@@ -241,7 +241,7 @@ namespace AMWin_RichPresence {
                     chrome = next;
                     RefreshPresence();
                 }
-                await Task.Delay(3000);
+                await Task.Delay(next == null ? 2500 : 1400);
             }
         }
 

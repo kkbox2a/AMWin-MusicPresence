@@ -2,7 +2,11 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.8.1) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.8.2) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.8.2 封面更新
+
+修正 Windows 視窗標題略去 & 符號時未能取得封面的問題，縮短播放期間的檢查間隔，相同縮圖只裁切一次。網路和 Discord 快取仍會影響顯示時間。
 
 ## 1.8.1 更新修正
 
@@ -25,7 +29,7 @@
 ## 來源與隱私
 
 * Apple Music 沿用上游每 5 秒以 FlaUI 讀取桌面介面，透過 music.apple.com 查封面和連結。歌詞、Last.fm 與 ListenBrainz 沿用上游設定，僅適用於 Apple Music。上游本機日誌可能包含歌曲資訊。
-* YouTube Music 每 3 秒透過 Windows 媒體工作階段找播放中的 Chrome，並以 UI Automation 比對歌曲與視窗或分頁名稱。前景分頁比對文件網址，背景分頁採用播放音訊標記。只在能解析標準 watch?v= 網址時附歌曲連結與 i.ytimg.com 縮圖，其他情況若未取得縮圖則顯示 [Icons8](https://icons8.com/) 圖示。網址只保留影片 ID。
+* YouTube Music 播放時約每 1.4 秒透過 Windows 媒體工作階段找播放中的 Chrome，並以 UI Automation 比對歌曲與視窗或分頁名稱。前景分頁比對文件網址，背景分頁採用播放音訊標記。只在能解析標準 watch?v= 網址時附歌曲連結與 i.ytimg.com 縮圖，其他情況若未取得縮圖則顯示 [Icons8](https://icons8.com/) 圖示。網址只保留影片 ID。
 * Chrome 可能合併多個播放來源，背景名稱、語系、同名歌曲或網站偽造的標題可能造成漏判或誤判。若有隱私疑慮請取消同步。無須 PWA，建議一般 Chrome 分頁。未測試其他瀏覽器或 PWA。
 * 兩個來源各自使用公開的 Discord Application ID，透過本機 Discord IPC 發出 Listening 活動。不需要 Discord 密碼、Token、瀏覽器擴充或遠端中繼伺服器。無法控制 Discord 對遊戲活動的排序。
 
@@ -35,6 +39,6 @@
 
 Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts/v版本號。發行者使用 -Sign 與本機 Windows CNG 金鑰簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
-診斷參數 --test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.8.1 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
+診斷參數 --test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.8.2 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 
 2026-12-27 由 kkbox2a 從 [AMWin-RP v1.6.3](README-UPSTREAM.md) 修改。修改項目包括 YouTube Music 辨識、Discord 來源切換、獨立設定與捷徑、發行建置及簽章更新。保留上游授權與歷史，其他語言的原始文件僅描述上游版本。

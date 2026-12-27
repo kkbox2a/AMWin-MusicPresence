@@ -59,6 +59,9 @@ internal static class Entry {
     }
 
     static bool Checks() =>
+        YouTubeMusic.WindowMatches("A&B", "AB | YouTube Music - Google Chrome") &&
+        !YouTubeMusic.WindowMatches("A&B", "AB | YouTube - Google Chrome") &&
+        !YouTubeMusic.Matches("A&B", "AB | YouTube Music") &&
         YouTubeMusic.Matches("Song", "Song | YouTube Music - Google Chrome") &&
         YouTubeMusic.Matches("Song", "Song | YouTube Music - 音訊播放中") &&
         !YouTubeMusic.Matches("Song", "Song - YouTube - Google Chrome") &&

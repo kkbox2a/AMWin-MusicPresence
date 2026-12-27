@@ -19,6 +19,11 @@ internal static class YouTubeMusic {
         });
     }
 
+    // Windows UI Automation can strip menu accelerator ampersands in window captions.
+    // Keep exact matching for tab names and still validate the selected document origin.
+    internal static bool WindowMatches(string title, string caption) =>
+        Matches(title, caption) || (title.Contains('&') && Matches(title.Replace("&", ""), caption));
+
     internal static string? VideoId(string url) {
         var result = Regex.Match(url, @"^(?:https://)?music\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})(?:&|$)");
         return result.Success ? result.Groups[1].Value : null;
@@ -49,7 +54,7 @@ internal static class YouTubeMusic {
             try {
                 var window = AutomationElement.FromHandle(handle);
                 var caption = window.Current.Name;
-                if (Matches(title, caption)) {
+                if (WindowMatches(title, caption)) {
                     var document = window.FindFirst(TreeScope.Descendants,
                         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
                     if (document != null && document.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) {
