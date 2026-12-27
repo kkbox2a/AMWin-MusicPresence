@@ -30,6 +30,8 @@ namespace AMWin_RichPresence {
             ApplicationThemeManager.ApplySystemTheme();
             SystemThemeWatcher.Watch(this);
             InitializeComponent();
+            DetectionMode.SelectedIndex = Properties.Settings.Default.StrictYouTube ? 1 : 0;
+            detectionReady = true;
             InitializeLanguageSelector();
             InitializeDiscordClientSelector();
 
@@ -40,6 +42,13 @@ namespace AMWin_RichPresence {
             Image_GitHub.Source = new BitmapImage(new Uri(imagePath, UriKind.Relative));
             AppleMusicRegion.Text = Properties.Settings.Default.AppleMusicRegion.ToUpper();
             if (!((App)Application.Current).Diagnostic) LastfmPassword.Password = GetLastFMPassword();
+        }
+
+        private bool detectionReady;
+        private void DetectionChanged(object sender, SelectionChangedEventArgs e) {
+            if (!detectionReady || DetectionMode.SelectedIndex < 0) return;
+            Properties.Settings.Default.StrictYouTube = DetectionMode.SelectedIndex == 1;
+            SaveSettings();
         }
 
         private void CheckBox_RunOnStartup_Click(object sender, RoutedEventArgs e) {

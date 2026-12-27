@@ -234,8 +234,9 @@ namespace AMWin_RichPresence {
                         next = await YouTubeMusic.ReadAsync(AllowCover);
                     else YouTubeMusic.ForgetTab();
                 } catch (Exception e) { logger?.Log($"Chrome playback unavailable: {e.GetType().Name}"); }
-                if (lastCover != YouTubeMusic.CoverStatus) {
-                    lastCover = YouTubeMusic.CoverStatus;
+                var status = YouTubeMusic.Source + " / " + YouTubeMusic.CoverStatus;
+                if (lastCover != status) {
+                    lastCover = status;
                     logger?.Log("YouTube Music artwork: " + lastCover);
                 }
                 lock (gate) {

@@ -59,6 +59,7 @@ internal static class Entry {
                     return first == null ? 20 : 21;
                 }).GetAwaiter().GetResult();
             }
+            if (args[0] == "--mode-test") return Properties.Settings.Default.StrictYouTube ? 30 : 0;
             if (args[0] == "--probe") {
                 var song = Task.Run(YouTubeMusic.ReadAsync).GetAwaiter().GetResult();
                 if (song == null) return 10;
@@ -86,7 +87,29 @@ internal static class Entry {
             !YouTubeMusic.Origin("https://music.youtube.com@fake.example/");
     }
 
+    static bool CheckBalanced() {
+        var playing = new YouTubeMusic.AudioTab("Song | YouTube Music - 音訊播放中", false, null);
+        var silent = playing with { Caption = "Song | YouTube Music" };
+        var other = playing with { Caption = "Song - YouTube - 音訊播放中" };
+        var active = playing with { Selected = true, Url = "https://music.youtube.com/watch?v=0123456789A" };
+        return YouTubeMusic.Unique(["Song"], [playing]) == (0, null) &&
+            YouTubeMusic.Unique(["Song"], [silent, other]) == null &&
+            YouTubeMusic.Unique(["Song"], [playing with { Caption = "Other Song | YouTube Music - 音訊播放中" }]) == null &&
+            YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - 靜音" }]) == null &&
+            YouTubeMusic.Unique(["Other", "Song"], [playing, other]) == (1, null) &&
+            YouTubeMusic.Unique(["Song", "Song"], [playing]) == null &&
+            YouTubeMusic.Unique(["Song"], [playing, active]) == null &&
+            YouTubeMusic.Unique(["Song"], [active]) == (0, "0123456789A") &&
+            YouTubeMusic.Unique(["Song"], [active with { Url = "https://music.youtube.com.evil/" }]) == null &&
+            YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - Google Chrome - 音訊播放中" }]) == null &&
+            YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - Audio playing" }]) == (0, null);
+    }
+
     static bool Checks() =>
+        CheckBalanced() &&
+        YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&
+        !YouTubeMusic.IsPlayerApp("Chrome._crx_fake") &&
+        !YouTubeMusic.IsPlayerApp("Chrome") &&
         CheckTrust() &&
         YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya | YouTube Music - 音訊播放中") &&
         !YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya Live | YouTube Music - 音訊播放中") &&

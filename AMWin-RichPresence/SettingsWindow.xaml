@@ -57,7 +57,13 @@
                         <ScrollViewer x:Name="ScrollViewerSettings" VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="ScrollViewerTop" Orientation="Vertical" Margin="20 0 25 20">
                                 <!-- General settings -->
-                                <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=YouTubeMusic, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同步 Chrome 的 YouTube Music 至 Discord"/>
+                                <TextBlock Margin="0 12 0 4" FontWeight="SemiBold" Text="YouTube Music 辨識模式"/>
+                                <ComboBox x:Name="DetectionMode" HorizontalAlignment="Left" MinWidth="210" SelectionChanged="DetectionChanged">
+                                    <ComboBoxItem Content="平衡模式（預設）"/>
+                                    <ComboBoxItem Content="嚴格模式"/>
+                                </ComboBox>
+                                <TextBlock Margin="0 6 0 6" FontSize="12" TextWrapping="Wrap" Text="平衡模式會依歌名及音訊標記辨識背景分頁，無法確認背景網址，可能誤判。嚴格模式須先選取播放分頁確認來源。"/>
+                                <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=YouTubeMusic, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同步 YouTube Music（Chrome 分頁與 PWA）至 Discord"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=PreferYouTube, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同時播放時優先顯示 YouTube Music"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=AutomaticInstall, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="自動安裝已簽章的更新並重啟（含測試版）"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=UploadCover, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="無歌曲網址時，上傳 YouTube Music 縮圖"/>

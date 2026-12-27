@@ -241,6 +241,17 @@ namespace AMWin_RichPresence.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool StrictYouTube {
+            get {
+                return ((bool)(this["StrictYouTube"]));
+            }
+            set {
+                this["StrictYouTube"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool UploadCover {
             get {
                 return ((bool)(this["UploadCover"]));
