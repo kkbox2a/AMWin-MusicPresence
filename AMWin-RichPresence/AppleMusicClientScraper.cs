@@ -58,7 +58,7 @@ namespace AMWin_RichPresence {
         }
 
         public bool Equals(AppleMusicInfo? other) {
-            return other is not null && other!.SongName == SongName && other!.SongArtist == SongArtist && other!.SongSubTitle == SongSubTitle;
+            return other is not null && other!.SongName == SongName && other!.SongArtist == SongArtist && other.SongSubTitle == SongSubTitle && other.SongAlbum == SongAlbum;
         }
         public override bool Equals(object? obj) => Equals(obj as AppleMusicInfo);
         public static bool operator == (AppleMusicInfo? a1, AppleMusicInfo? a2) {
@@ -75,12 +75,12 @@ namespace AMWin_RichPresence {
         }
 
         public override int GetHashCode() {
-            return SongName.GetHashCode() ^ SongArtist.GetHashCode() ^ SongSubTitle.GetHashCode();
+            return HashCode.Combine(SongName, SongArtist, SongSubTitle, SongAlbum);
         }
     }
 
     internal class AppleMusicClientScraper {
-        struct WebReqFailCounters {
+        sealed class WebReqFailCounters {
             public int MaxFails = Constants.NumFailedSearchesBeforeAbandon;
 
             public int SongDuration = 0;
@@ -278,16 +278,11 @@ namespace AMWin_RichPresence {
             // check if the song is paused or not
             var playPauseButton = amSongPanel.FindFirstChild("TransportControl_PlayPauseStop");
             var songProgressSlider = (isMiniPlayer ? amSongPanel.FindFirstChild("Scrubber") : amSongPanel.FindFirstChild("LCD")?.FindFirstChild("LCDScrubber"))?.Patterns.RangeValue.Pattern;
-            var songProgressPercent = songProgressSlider == null ? 0 : songProgressSlider.Value / songProgressSlider.Maximum;
-
-            // grab playback status directly from Apple Music for English languages
-            if (playPauseButton?.Name == "Play" || playPauseButton?.Name == "Pause") {
-                currentSong.IsPaused = playPauseButton.Name == "Play";
-
-            } else { // ... otherwise fallback to tracking song progress
-                currentSong.IsPaused = previousSongProgress != null && songProgressPercent == previousSongProgress;
-                previousSongProgress = songProgressPercent;
-            }
+            double maximum = songProgressSlider == null ? 0 : songProgressSlider.Maximum.Value;
+            var fraction = maximum > 0 ? songProgressSlider!.Value.Value / maximum : double.NaN;
+            double? progress = double.IsFinite(fraction) ? Math.Clamp(fraction, 0, 1) : null;
+            currentSong.IsPaused = IsPaused(playPauseButton?.Name, previousSongProgress, progress);
+            previousSongProgress = progress;
 
             // ================================================
             //  Get song timestamps
@@ -310,72 +305,90 @@ namespace AMWin_RichPresence {
 
             // potentially slow HTTP request
             // wait up to 2s for the req to finish
-            await Task.WhenAny(DoWebScrapes(webScraper, songProgressPercent), Task.Delay(2000));
+            var work = DoWebScrapes(webScraper, progress, currentSong, webReqFails);
+            if (await Task.WhenAny(work, Task.Delay(2000)) == work) await work;
+            else _ = ObserveLateRequest(work);
         }
 
 
-        private async Task DoWebScrapes(AppleMusicWebScraper webScraper, double songProgressPercent) {
-            if (currentSong == null) {
-                return;
-            }
+        internal static bool IsPaused(string? action, double? previous, double? current) =>
+            action?.Trim() switch {
+                "Play" or "播放" or "繼續播放" or "继续播放" => true,
+                "Pause" or "暫停" or "暂停" => false,
+                // A first sample alone cannot establish that a paused player is active.
+                _ => previous == null || current == null || previous == current
+            };
+
+        private async Task ObserveLateRequest(Task work) {
+            try { await work; }
+            catch (Exception ex) { logger?.Log("Apple metadata lookup failed: " + ex.GetType().Name); }
+        }
+
+        // A request can finish after the two-second UI budget. Keep all writes
+        // scoped to the track and retry counters that started this lookup.
+        private async Task DoWebScrapes(AppleMusicWebScraper webScraper, double? progress,
+            AppleMusicInfo song, WebReqFailCounters failures) {
 
             // web query for song duration if we don't have it
-            if (currentSong.SongDuration == null && webReqFails.SongDuration < webReqFails.MaxFails) {
+            if (song.SongDuration == null && failures.SongDuration < failures.MaxFails) {
                 var result = await webScraper.GetSongDuration();
+                if (!ReferenceEquals(song, currentSong)) return;
                 if (result == null) {
-                    webReqFails.SongDuration++;
-                    if (webReqFails.SongDuration == webReqFails.MaxFails) {
+                    failures.SongDuration++;
+                    if (failures.SongDuration == failures.MaxFails) {
                         logger?.Log("Reached max fails for GetSongDuration.");
                     }
                 } else {
-                    webReqFails.SongDuration = 0;
+                    failures.SongDuration = 0;
                 }
-                currentSong.SongDuration = ParseTimeString(result);
+                song.SongDuration = ParseTimeString(result);
             }
 
-            if (currentSong.SongDuration != null) {
-                int currentTime = (int)(songProgressPercent * currentSong.SongDuration);
-                int remainingDuration = (int)((1 - songProgressPercent) * currentSong.SongDuration);
+            if (song.SongDuration != null && progress is double songProgressPercent) {
+                int currentTime = (int)(songProgressPercent * song.SongDuration);
+                int remainingDuration = (int)((1 - songProgressPercent) * song.SongDuration);
 
-                currentSong.CurrentTime = currentTime;
-                currentSong.PlaybackStart = DateTime.UtcNow - new TimeSpan(0, 0, (int)currentTime);
-                currentSong.PlaybackEnd = DateTime.UtcNow + new TimeSpan(0, 0, (int)remainingDuration);
+                song.CurrentTime = currentTime;
+                song.PlaybackStart = DateTime.UtcNow - new TimeSpan(0, 0, (int)currentTime);
+                song.PlaybackEnd = DateTime.UtcNow + new TimeSpan(0, 0, (int)remainingDuration);
             }
 
             // ================================================
             //  Get song cover art  
             // ------------------------------------------------
 
-            if (currentSong.CoverArtUrl == null && webReqFails.AlbumArt<webReqFails.MaxFails) {
+            if (song.CoverArtUrl == null && failures.AlbumArt<failures.MaxFails) {
                 var result = await webScraper.GetAlbumArtUrl();
+                if (!ReferenceEquals(song, currentSong)) return;
                 if (result == null) {
-                    webReqFails.AlbumArt++;
-                    if (webReqFails.AlbumArt == webReqFails.MaxFails) {
+                    failures.AlbumArt++;
+                    if (failures.AlbumArt == failures.MaxFails) {
                         logger?.Log("Reached max fails for GetAlbumArt.");
                     }
                 } else {
-                    webReqFails.AlbumArt = 0;
+                    failures.AlbumArt = 0;
                 }
-                currentSong.CoverArtUrl = result;
+                song.CoverArtUrl = result;
             }
 
             // ================================================
             //  Get song artists, as a list
             // ------------------------------------------------
 
-            if (currentSong.ArtistList == null && webReqFails.ArtistList < webReqFails.MaxFails) {
+            if (song.ArtistList == null && failures.ArtistList < failures.MaxFails) {
                 var result = await webScraper.GetArtistList();
+                if (!ReferenceEquals(song, currentSong)) return;
                 if (result.Count == 0) {
-                    webReqFails.ArtistList++;
-                    if (webReqFails.ArtistList == webReqFails.MaxFails) {
+                    failures.ArtistList++;
+                    if (failures.ArtistList == failures.MaxFails) {
                         logger?.Log("Reached max fails for GetArtistList.");
                     }
                 } else {
-                    webReqFails.ArtistList = 0;
+                    failures.ArtistList = 0;
                 }
-                currentSong.ArtistList = result;
-                if (currentSong.ArtistList.Count == 0) {
-                    currentSong.ArtistList = null;
+                song.ArtistList = result;
+                if (song.ArtistList.Count == 0) {
+                    song.ArtistList = null;
                 }
 
             }
@@ -384,45 +397,48 @@ namespace AMWin_RichPresence {
             // Get music url
             // ------------------------------------------------
 
-            if (currentSong.SongUrl == null && webReqFails.SongUrl < webReqFails.MaxFails) {
+            if (song.SongUrl == null && failures.SongUrl < failures.MaxFails) {
                 var result = await webScraper.GetSongUrl();
+                if (!ReferenceEquals(song, currentSong)) return;
                 if (result == null) {
-                    webReqFails.SongUrl++;
-                    if (webReqFails.SongUrl == webReqFails.MaxFails) {
+                    failures.SongUrl++;
+                    if (failures.SongUrl == failures.MaxFails) {
                         logger?.Log("Reached max fails for GetSongUrl.");
                     }
                 } else {
-                    webReqFails.SongUrl = 0;
+                    failures.SongUrl = 0;
                 }
-                currentSong.SongUrl = result;
+                song.SongUrl = result;
             }
 
             // ================================================
             // Get artist url
             // ------------------------------------------------
 
-            if (currentSong.ArtistUrl == null && webReqFails.ArtistUrl < webReqFails.MaxFails) {
+            if (song.ArtistUrl == null && failures.ArtistUrl < failures.MaxFails) {
                 var result = await webScraper.GetArtistUrl();
+                if (!ReferenceEquals(song, currentSong)) return;
                 if (result == null) {
-                    webReqFails.ArtistUrl++;
-                    if (webReqFails.ArtistUrl == webReqFails.MaxFails) {
+                    failures.ArtistUrl++;
+                    if (failures.ArtistUrl == failures.MaxFails) {
                         logger?.Log("Reached max fails for GetArtistUrl.");
                     }
                 } else {
-                    webReqFails.ArtistUrl = 0;
+                    failures.ArtistUrl = 0;
                 }
-                currentSong.ArtistUrl = result;
+                song.ArtistUrl = result;
             }
 
             // ================================================
             // Get lyrics
             // ------------------------------------------------
 
-            if (!currentSong.LyricsSearched && AMWin_RichPresence.Properties.Settings.Default.EnableSyncLyrics) {
-                currentSong.LyricsSearched = true;
-                var result = await lrclibClient.GetSyncedLyrics(currentSong.SongName, currentSong.SongArtist, currentSong.SongDuration);
+            if (!song.LyricsSearched && AMWin_RichPresence.Properties.Settings.Default.EnableSyncLyrics) {
+                song.LyricsSearched = true;
+                var result = await lrclibClient.GetSyncedLyrics(song.SongName, song.SongArtist, song.SongDuration);
+                if (!ReferenceEquals(song, currentSong)) return;
                 if (result != null) {
-                    currentSong.SyncedLyrics = result.Lyrics;
+                    song.SyncedLyrics = result.Lyrics;
                 }
             }
         }

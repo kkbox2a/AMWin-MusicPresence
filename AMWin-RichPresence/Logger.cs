@@ -8,25 +8,19 @@ using System.Windows;
 namespace AMWin_RichPresence {
     internal class Logger : ILogger {
 
-        string? logFile;
+        readonly object gate = new();
+        readonly string folder;
+        readonly Func<DateTime> clock;
         string? lastMsg;
-        int msgRepeatCount = 0;
+        DateTime lastTime;
+        int msgRepeatCount;
 
-        public Logger() {
-            var date = DateTime.Now.ToString("yyyy-MM-dd");
+        public Logger() : this(Constants.AppDataFolder, () => DateTime.Now) { }
 
-            if (!Directory.Exists(Constants.AppDataFolder)) {
-                Directory.CreateDirectory(Constants.AppDataFolder);
-            }
-
-            // delete old logs
-            var logFiles = Directory.GetFiles(Constants.AppDataFolder).Where(f => f.EndsWith(".log"));
-            if (logFiles.Count() > Constants.MaxLogFiles) {
-                File.Delete(logFiles.Order().First());
-            }
-
-            // open new log file
-            logFile = Path.Combine(Constants.AppDataFolder, $"{date}.log");
+        internal Logger(string folder, Func<DateTime> clock) {
+            this.folder = folder;
+            this.clock = clock;
+            Directory.CreateDirectory(folder);
         }
 
         ~Logger() {
@@ -34,26 +28,42 @@ namespace AMWin_RichPresence {
         }
 
         public void Log(string msg) {
-            if (msg == lastMsg) {
-                msgRepeatCount++;
-            } else {
-                FlushLog();
-                lastMsg = msg;
-                WriteLog(msg);
+            lock (gate) {
+                var now = clock();
+                bool newDay = now.Date != lastTime.Date;
+                if (!newDay && msg == lastMsg) {
+                    msgRepeatCount++;
+                } else {
+                    FlushLog();
+                    lastMsg = msg;
+                    WriteLog(now, msg);
+                    if (newDay) TrimLogs(now);
+                }
+                lastTime = now;
             }
         }
 
-        private void WriteLog(string msg) {
-            if (logFile == null) {
-                return;
+        private void TrimLogs(DateTime now) {
+            try {
+                var oldest = Directory.GetFiles(folder, "????-??-??.log")
+                    .Where(path => DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(path), "yyyy-MM-dd",
+                        System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
+                    .OrderDescending(StringComparer.Ordinal).Skip(Constants.MaxLogFiles).LastOrDefault();
+                if (oldest != null && Path.GetFileName(oldest) != FormattableString.Invariant($"{now:yyyy-MM-dd}.log"))
+                    File.Delete(oldest);
+            } catch (Exception ex) {
+                System.Diagnostics.Trace.WriteLine($"Could not trim logs: {ex}");
             }
+        }
 
-            var newMsg = $"[{DateTime.Now.ToString("HH:mm:ss")}] {msg}";
+        private void WriteLog(DateTime time, string msg) {
+            var name = time.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var newMsg = FormattableString.Invariant($"[{time:HH:mm:ss}] {msg}");
 #if DEBUG
             System.Diagnostics.Trace.WriteLine(newMsg);
 #endif
             try {
-                File.AppendAllText(logFile, $"{newMsg}\n");
+                File.AppendAllText(Path.Combine(folder, name + ".log"), newMsg + "\n");
             } catch (Exception ex) {
                 System.Diagnostics.Trace.WriteLine($"Could not write to log file: {ex}");
             }
@@ -61,7 +71,7 @@ namespace AMWin_RichPresence {
 
         private void FlushLog() {
             if (msgRepeatCount > 0) {
-                WriteLog($"Previous message repeated {msgRepeatCount} times");
+                WriteLog(lastTime, $"Previous message repeated {msgRepeatCount} times");
                 msgRepeatCount = 0;
             }
         }

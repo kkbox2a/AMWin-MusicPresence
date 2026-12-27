@@ -150,6 +150,22 @@ internal static class Entry {
             YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - Audio playing" }]) == (0, null);
     }
 
+    static bool MidnightTest() {
+        var root = Directory.CreateTempSubdirectory();
+        try {
+            var time = new DateTime(2026, 12, 31, 23, 59, 59);
+            var log = new Logger(root.FullName, () => time);
+            log.Log("heartbeat");
+            log.Log("heartbeat");
+            time = time.AddSeconds(1);
+            log.Log("heartbeat");
+            var old = File.ReadAllLines(Path.Combine(root.FullName, "2026-12-31.log"));
+            var next = File.ReadAllLines(Path.Combine(root.FullName, "2027-01-01.log"));
+            return old is ["[23:59:59] heartbeat", "[23:59:59] Previous message repeated 1 times"] &&
+                next is ["[00:00:00] heartbeat"];
+        } finally { root.Delete(true); }
+    }
+
     static bool RollbackTest() {
         var root = Directory.CreateTempSubdirectory();
         try {
@@ -165,8 +181,33 @@ internal static class Entry {
                 if (File.ReadAllText(file) != "old" || File.Exists(file + ".sig") != signed ||
                     signed && File.ReadAllBytes(file + ".sig") is not [1]) return false;
             }
-            return true;
+            // Windows refuses to replace an open signature lacking delete sharing.
+            File.WriteAllText(file + ".next", "new");
+            using var locked = File.Open(file + ".sig", FileMode.Open, FileAccess.Read, FileShare.Read);
+            bool launched = false;
+            try {
+                Updates.ReplaceVerified(file, file + ".next", [2], () => launched = true);
+                return false;
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return !launched && !File.Exists(file + ".next") && File.ReadAllText(file) == "old" && File.ReadAllBytes(file + ".sig") is [1];
         } finally { root.Delete(true); }
+    }
+
+    // Discord may acknowledge a large image without returning a small image.
+    // Exercise the actual library merge without opening an IPC connection.
+    static bool AssetMergeTest() {
+        var merge = typeof(DiscordRPC.Assets).GetMethod("Merge",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (merge == null) return false;
+        foreach (var (large, small) in new (string?, string?)[] {
+            ("album", null), (null, "platform"), (null, null), ("album", "platform")
+        }) {
+            var assets = new DiscordRPC.Assets { LargeImageKey = "old", SmallImageKey = "old" };
+            merge.Invoke(assets, [new DiscordRPC.Assets { LargeImageKey = large, SmallImageKey = small }]);
+            if ((assets.LargeImageKey ?? "") != (large ?? "") ||
+                (assets.SmallImageKey ?? "") != (small ?? "")) return false;
+        }
+        return true;
     }
 
     static bool RegressionChecks() {
@@ -181,6 +222,12 @@ internal static class Entry {
         retry.Reset(false, 51000);
         var sample = new string('a', 123) + "👩‍💻tail";
         return !retry.Due(60000) &&
+            AppleMusicClientScraper.IsPaused("播放", null, 0.3) &&
+            !AppleMusicClientScraper.IsPaused("暫停", null, 0.3) &&
+            AppleMusicClientScraper.IsPaused(null, null, 0.3) &&
+            AppleMusicClientScraper.IsPaused(null, 0.3, 0.3) &&
+            !AppleMusicClientScraper.IsPaused(null, 0.3, 0.4) &&
+            new AppleMusicInfo("Song", "", "Live", "A") != new AppleMusicInfo("Song", "", "Studio", "A") &&
             AppleMusicDiscordClient.TrimString("Q") == "Q" &&
             AppleMusicDiscordClient.TrimString(new string('a', 125) + "🎵z") == new string('a', 124) + "..." &&
             AppleMusicDiscordClient.TrimString(new string('a', 124) + "🎵zz") == new string('a', 124) + "..." &&
@@ -195,7 +242,7 @@ internal static class Entry {
             AppleMusicClientScraper.ParseSongAlbumArtist("Artist — A — B", true).Item2 == "A — B";
     }
 
-    static bool Checks() => RollbackTest() && RegressionChecks() &&
+    static bool Checks() => MidnightTest() && AssetMergeTest() && RollbackTest() && RegressionChecks() &&
         Properties.Settings.Default.Properties["RPDisplayChoice"].DefaultValue.ToString() == "2" &&
         CheckBalanced() &&
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&
