@@ -10,10 +10,12 @@ using Windows.Media.Control;
 namespace AMWin_RichPresence;
 
 internal static class YouTubeMusic {
+    // Chromium collapses whitespace in accessible names, SMTC preserves the original metadata.
+    private static string Normalize(string text) => Regex.Replace(text, @"\s+", " ").Trim();
     internal static bool Matches(string title, string caption) {
         if (string.IsNullOrWhiteSpace(title)) return false;
-        title = title.Replace('\u00A0', ' ');
-        caption = caption.Replace('\u00A0', ' ');
+        title = Normalize(title);
+        caption = Normalize(caption);
         return new[] { " | YouTube Music", " - YouTube Music" }.Any(suffix => {
             var expected = title.Trim() + suffix;
             var localized = caption.LastIndexOf(" - " + expected, StringComparison.Ordinal);
@@ -113,9 +115,10 @@ internal static class YouTubeMusic {
 
     internal static bool AudioMatch(string title, AudioTab tab) {
         if (tab.Selected && (tab.Url == null || !Origin(tab.Url))) return false;
+        var name = Normalize(tab.Caption);
         foreach (var suffix in AudioMarkers) {
-            if (!tab.Caption.EndsWith(suffix, StringComparison.Ordinal)) continue;
-            var caption = tab.Caption[..^suffix.Length].Replace('\u00A0', ' ');
+            if (!name.EndsWith(suffix, StringComparison.Ordinal)) continue;
+            var caption = name[..^suffix.Length];
             return (caption.EndsWith(" | YouTube Music", StringComparison.Ordinal) ||
                     caption.EndsWith(" - YouTube Music", StringComparison.Ordinal)) && Matches(title, caption);
         }
@@ -147,7 +150,7 @@ internal static class YouTubeMusic {
             foreach (AutomationElement tab in strip.FindAll(TreeScope.Descendants,
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))) {
                 if (tab.Current.ClassName != "Tab" || tab.Current.ProcessId != window.Current.ProcessId) continue;
-                var name = tab.Current.Name.Replace('\u00A0', ' ');
+                var name = Normalize(tab.Current.Name);
                 if (!name.Contains("YouTube Music", StringComparison.Ordinal) ||
                     !AudioMarkers.Any(a => name.EndsWith(a, StringComparison.Ordinal))) continue;
                 if (!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var item)) return new();

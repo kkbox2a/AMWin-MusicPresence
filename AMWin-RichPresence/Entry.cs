@@ -93,6 +93,9 @@ internal static class Entry {
         var other = playing with { Caption = "Song - YouTube - 音訊播放中" };
         var active = playing with { Selected = true, Url = "https://music.youtube.com/watch?v=0123456789A" };
         return YouTubeMusic.Unique(["Song"], [playing]) == (0, null) &&
+            YouTubeMusic.Unique(["Track |  Title"], [playing with { Caption = "Track | Title | YouTube Music - 音訊播放中" }]) == (0, null) &&
+            YouTubeMusic.Unique(["Track Title"], [playing with { Caption = "Track\u00a0 Title | YouTube Music - 音訊播放中" }]) == (0, null) &&
+            YouTubeMusic.Unique(["TrackTitle"], [playing with { Caption = "Track Title | YouTube Music - 音訊播放中" }]) == null &&
             YouTubeMusic.Unique(["Song"], [silent, other]) == null &&
             YouTubeMusic.Unique(["Song"], [playing with { Caption = "Other Song | YouTube Music - 音訊播放中" }]) == null &&
             YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - 靜音" }]) == null &&
