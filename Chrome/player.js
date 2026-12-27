@@ -9,6 +9,7 @@
       return /^\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//.exec(u.pathname)?.[1] ?? null;
     } catch { return null; }
   }
+  let confirmed;
   function track() {
     const bar = document.querySelector('ytmusic-player-bar');
     const media = navigator.mediaSession?.metadata;
@@ -17,6 +18,8 @@
     const title = clean(bar.querySelector('.title')?.textContent);
     const song = clean(media.title);
     if (!song || song.length > 512 || !(title === song || title.endsWith(' - ' + song))) return null;
+    const identity = JSON.stringify([song, media.artist, media.album, media.artwork[0]?.src]);
+    if (confirmed?.identity !== identity) confirmed = null;
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
     for (const image of bar.querySelectorAll('img')) {
       const id = videoId(image.currentSrc);
@@ -26,7 +29,11 @@
     const watch = new URL(location.href);
     const id = watch.searchParams.get('v');
     if (watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
-        ids.size === 0 && clean(document.title) === title + ' | YouTube Music') return {title:song, id};
+        ids.size === 0 && clean(document.title) === title + ' | YouTube Music') {
+      confirmed = {identity, id};
+      return {title:song, id};
+    }
+    if (confirmed && !id && ids.size === 0) return {title:song, id:confirmed.id};
     // A playing track can have album artwork but no trusted video URL.
     return {title:song, id:''};
   }
@@ -69,7 +76,9 @@
   checkVersion();
   const timer = setInterval(check, 1800);
   document.addEventListener('visibilitychange', () => { if (last && !document.hidden) due = 0; check(); });
+  document.addEventListener('loadstart', e => { if (e.target?.tagName === 'VIDEO') confirmed = null; }, true);
   window.addEventListener('pagehide', () => {
+    confirmed = null;
     if (chrome.runtime?.id && last) chrome.runtime.sendMessage({title:'',id:''}).catch(() => {});
     last = '';
   });

@@ -91,7 +91,7 @@
       <Value Profile="(Default)">False</Value>
     </Setting>
     <Setting Name="RPDisplayChoice" Type="System.Int32" Scope="User">
-      <Value Profile="(Default)">0</Value>
+      <Value Profile="(Default)">2</Value>
     </Setting>
     <Setting Name="EnableSyncLyrics" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>

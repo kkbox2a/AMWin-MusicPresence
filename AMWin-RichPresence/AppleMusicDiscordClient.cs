@@ -29,7 +29,7 @@ internal class AppleMusicDiscordClient {
     public AppleMusicDiscordClient(
         string discordClientID,
         bool enabled = true,
-        RPStatusDisplayOptions statusDisplayOptions = RPStatusDisplayOptions.Artist,
+        RPStatusDisplayOptions statusDisplayOptions = RPStatusDisplayOptions.SongName,
         Logger? logger = null,
         DiscordClientType preferredClient = DiscordClientType.Auto
     ) {

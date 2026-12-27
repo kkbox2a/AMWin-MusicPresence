@@ -21,6 +21,29 @@ chrome.runtime.onInstalled.addListener(async () => {
     try { await chrome.scripting.executeScript({target:{tabId:t.id},files:['player.js']}); } catch {}
   }
 });
+// Ask only the sending YouTube Music document for the current video.
+// No remote script, cookies, storage, session tokens, or arbitrary URLs.
+function playerVideo(expected) {
+  const player = document.querySelector('#movie_player');
+  const data = player?.getVideoData?.();
+  const title = data?.title?.replace(/\s+/g, ' ').trim();
+  if (player?.getPlayerState?.() !== 1 || !title ||
+      !(title === expected || title.endsWith(' - ' + expected))) return '';
+  return typeof data.video_id === 'string' ? data.video_id : '';
+}
+async function resolveVideo(message, sender) {
+  if (message.id || !message.title) return message.id;
+  try {
+    const [item] = await chrome.scripting.executeScript({
+      target:{tabId:sender.tab.id,documentIds:[sender.documentId]},
+      world:'MAIN',func:playerVideo,args:[message.title]
+    });
+    if (item?.documentId === sender.documentId && item.frameId === 0 &&
+        typeof item.result === 'string' && /^[A-Za-z0-9_-]{11}$/.test(item.result)) return item.result;
+  } catch {}
+  return '';
+}
+
 chrome.runtime.onMessage.addListener((m,s,reply) => {
   if (s.id !== chrome.runtime.id || s.origin !== 'https://music.youtube.com' || s.frameId !== 0 ||
       !s.tab || !s.documentId) return;
@@ -30,6 +53,6 @@ chrome.runtime.onMessage.addListener((m,s,reply) => {
   }
   if (typeof m?.title !== 'string' || m.title.length > 512 ||
       typeof m.id !== 'string' || !(m.id === '' || /^[A-Za-z0-9_-]{11}$/.test(m.id) && m.title)) return;
-  notify({source:s.documentId,title:m.title,id:m.id}).then(reply);
+  resolveVideo(m,s).then(id => notify({source:s.documentId,title:m.title,id})).then(reply);
   return true;
 });

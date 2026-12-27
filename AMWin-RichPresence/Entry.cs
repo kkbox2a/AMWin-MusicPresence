@@ -151,6 +151,7 @@ internal static class Entry {
     }
 
     static bool Checks() =>
+        Properties.Settings.Default.Properties["RPDisplayChoice"].DefaultValue.ToString() == "2" &&
         CheckBalanced() &&
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&
         !YouTubeMusic.IsPlayerApp("Chrome._crx_fake") &&

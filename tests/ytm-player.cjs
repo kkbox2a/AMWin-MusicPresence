@@ -22,4 +22,12 @@ for(const title of ['YouTube Music','Song | YouTube Music','']) {
 assert.deepEqual(exercise('Song | YouTube Music',home+'watch?v='+id,id),[['Song',id]]);
 assert.deepEqual(exercise('YouTube Music',home,id,true),[]);
 assert.deepEqual(exercise('YouTube Music',home,id,false,'Previous'),[]);
+const context = {chrome:{runtime:{getManifest:()=>({version:'1'}), onStartup:{addListener(){}},
+  onInstalled:{addListener(){}}, onMessage:{addListener(){}}}}};
+vm.runInNewContext(fs.readFileSync('Chrome/worker.js','utf8'),context);
+let title='Song';
+context.document={querySelector:()=>({getVideoData:()=>({title,video_id:id}),getPlayerState:()=>1})};
+assert.equal(context.playerVideo('Song'),id);
+title='Next';
+assert.equal(context.playerVideo('Song'),'');
 console.log('YouTube Music foreground, homepage, no ID, pause, track mismatch passed');
