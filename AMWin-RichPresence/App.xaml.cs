@@ -232,6 +232,7 @@ namespace AMWin_RichPresence {
                 try {
                     if (Prefs.Default.YouTubeMusic && Prefs.Default.EnableDiscordRP)
                         next = await YouTubeMusic.ReadAsync(AllowCover);
+                    else YouTubeMusic.ForgetTab();
                 } catch (Exception e) { logger?.Log($"Chrome playback unavailable: {e.GetType().Name}"); }
                 if (lastCover != YouTubeMusic.CoverStatus) {
                     lastCover = YouTubeMusic.CoverStatus;

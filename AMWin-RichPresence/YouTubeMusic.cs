@@ -13,9 +13,11 @@ internal static class YouTubeMusic {
         if (string.IsNullOrWhiteSpace(title)) return false;
         return new[] { " | YouTube Music", " - YouTube Music" }.Any(suffix => {
             var expected = title.Trim() + suffix;
-            return caption == expected || caption.StartsWith(expected + " - Google Chrome", StringComparison.Ordinal)
-                || caption == expected + " - 正在播放音訊" || caption == expected + " - Audio playing"
-                || caption == expected + " - 音訊播放中" || caption == expected + " - 正在播放音效";
+            var localized = caption.LastIndexOf(" - " + expected, StringComparison.Ordinal);
+            var name = localized > 0 ? caption[(localized + 3)..] : caption;
+            return name == expected || name.StartsWith(expected + " - Google Chrome", StringComparison.Ordinal)
+                || name == expected + " - 正在播放音訊" || name == expected + " - Audio playing"
+                || name == expected + " - 音訊播放中" || name == expected + " - 正在播放音效";
         });
     }
 
@@ -29,16 +31,39 @@ internal static class YouTubeMusic {
         return result.Success ? result.Groups[1].Value : null;
     }
 
-    private static string? trustedTab;
-    private static string? TabKey(AutomationElement window, string title) {
+    // A track change can briefly remove the media session or leave the old tab title.
+    // Retain identity only, never permission to upload without a fresh exact match.
+    internal sealed class TabTrust {
+        private string? key;
+        private long lastMatch;
+        internal const long GapMs = 15000;
+
+        internal void Reset() => key = null;
+
+        internal bool Match(string? candidate, bool selectedOrigin, long now) {
+            if (selectedOrigin) key = candidate;
+            else if (candidate == null || candidate != key || now - lastMatch > GapMs) {
+                Reset();
+                return false;
+            }
+            lastMatch = now;
+            return true;
+        }
+    }
+    private static readonly TabTrust trust = new();
+    internal static bool Origin(string url) => Regex.IsMatch(url, @"\Ahttps://music\.youtube\.com(?:/|\z)");
+    internal static bool Verified { get; private set; }
+    private static string? TabKey(AutomationElement window, string title, bool selected) {
         var strip = window.FindFirst(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Tab));
         if (strip == null) return null;
         foreach (AutomationElement tab in strip.FindAll(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))) {
             if (tab.Current.ClassName != "Tab") continue;
+            if (!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var item) ||
+                ((SelectionItemPattern)item).Current.IsSelected != selected) continue;
             var name = tab.Current.Name;
-            if (Matches(title, name) && (name.EndsWith("音訊播放中") || name.EndsWith("Audio playing")
+            if (Matches(title, name) && (selected || name.EndsWith("音訊播放中") || name.EndsWith("Audio playing")
                 || name.EndsWith("正在播放音訊") || name.EndsWith("正在播放音效")))
                 return window.Current.ProcessId + "/" + window.Current.NativeWindowHandle + "/" +
                     string.Join(".", tab.GetRuntimeId());
@@ -59,16 +84,18 @@ internal static class YouTubeMusic {
                         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
                     if (document != null && document.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) {
                         string url = ((ValuePattern)value).Current.Value;
-                        if (!Regex.IsMatch(url, @"^(?:https://)?music\.youtube\.com(?:/|$)")) continue;
-                        trustedTab = TabKey(window, title);
-                        verified = true;
+                        if (!Origin(url)) {
+                            trust.Reset();
+                            continue;
+                        }
+                        verified = trust.Match(TabKey(window, title, true), true, Environment.TickCount64);
                         video = VideoId(url);
                         return true;
                     }
                 }
-                var key = TabKey(window, title);
+                var key = TabKey(window, title, false);
                 if (key != null) {
-                    verified = key == trustedTab;
+                    verified = trust.Match(key, false, Environment.TickCount64);
                     return true;
                 }
             } catch (ElementNotAvailableException) { }
@@ -78,7 +105,7 @@ internal static class YouTubeMusic {
 
     internal static string CoverStatus { get; private set; } = "idle";
     private static readonly CoverHost covers = new();
-    private static (string Title, string Artist, string Url, DateTime Until)? previous;
+    internal static void ForgetTab() => trust.Reset();
 
     internal static Task<AppleMusicInfo?> ReadAsync() => ReadAsync(null);
     internal static async Task<AppleMusicInfo?> ReadAsync(Func<bool>? allowed) {
@@ -86,10 +113,15 @@ internal static class YouTubeMusic {
         var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
         var sessions = manager.GetSessions().Where(s => s.SourceAppUserModelId.Equals("Chrome", StringComparison.OrdinalIgnoreCase) &&
             s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing).ToArray();
-        if (sessions.Length != 1) trustedTab = null;
+        Verified = false;
+        if (sessions.Length > 1) {
+            trust.Reset();
+            return null;
+        }
         foreach (var session in sessions) {
             var media = await session.TryGetMediaPropertiesAsync();
             if (media == null || !FindTab(media.Title, out var id, out var verified)) continue;
+            Verified = verified;
             var song = new AppleMusicInfo(media.Title, "", media.AlbumTitle ?? "", media.Artist ?? "") { IsPaused = false };
             if (id != null) {
                 CoverStatus = "YouTube";
@@ -113,11 +145,6 @@ internal static class YouTubeMusic {
                         if (!allowed()) song.CoverArtUrl = null;
                     }
                 }
-                if (verified && song.CoverArtUrl != null)
-                    previous = (song.SongName, song.SongArtist, song.CoverArtUrl, DateTime.UtcNow.AddMinutes(4));
-                if (!verified && previous is { } last && last.Title == song.SongName &&
-                    last.Artist == song.SongArtist && last.Until > DateTime.UtcNow)
-                    song.CoverArtUrl = last.Url;
             }
             var timeline = session.GetTimelineProperties();
             if (timeline != null && timeline.EndTime > timeline.Position && timeline.Position >= TimeSpan.Zero) {
@@ -129,7 +156,6 @@ internal static class YouTubeMusic {
             }
             return song;
         }
-        trustedTab = null;
         return null;
     }
 }

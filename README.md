@@ -2,7 +2,14 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.8.2) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.8.3) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.8.3 背景切歌
+
+播放時先選取一次 YouTube Music 分頁，讓程式確認 HTTPS 網域，再切到其他分頁。切歌時，即使 Windows 媒體資訊和 Chrome 標題短暫不同步，仍會保留原分頁識別碼最多 15 秒。重新比對到同一程序、視窗、分頁、播放標記與歌名後，才可處理新封面。支援「原文 - 譯名」標題與 Windows 只回報譯名的情況。
+
+* 驗證只存在記憶體。重新啟動程式、移動分頁、超過 15 秒無法核對或同時有多個 Chrome 播放工作階段後，請重新選取播放分頁。背景分頁無法直接核對目前網址，分頁識別碼及播放標記不能完全排除網頁偽裝。需要更高隱私時可關閉縮圖上傳。
+* 唯讀診斷 --tab-test 會在四分鐘內比對兩首不同的已驗證歌曲。回傳 0 表示成功，20 表示未驗證到歌曲，21 表示未驗證到下一首。診斷不連 Discord，也不上傳圖片。
 
 ## 1.8.2 封面更新
 
@@ -39,6 +46,6 @@
 
 Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts/v版本號。發行者使用 -Sign 與本機 Windows CNG 金鑰簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
-診斷參數 --test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.8.2 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
+診斷參數 --test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.8.3 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 
 2026-12-27 由 kkbox2a 從 [AMWin-RP v1.6.3](README-UPSTREAM.md) 修改。修改項目包括 YouTube Music 辨識、Discord 來源切換、獨立設定與捷徑、發行建置及簽章更新。保留上游授權與歷史，其他語言的原始文件僅描述上游版本。

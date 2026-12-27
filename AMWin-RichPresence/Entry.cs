@@ -44,6 +44,21 @@ internal static class Entry {
                 if (song == null) return 10;
                 return song.CoverArtUrl == null ? 18 : 0;
             }
+            if (args[0] == "--tab-test") {
+                // Read only. Observe up to four minutes of playback without sending artwork or Discord RPC.
+                return Task.Run(async () => {
+                    string? first = null;
+                    for (int i = 0; i < 240; i++) {
+                        var song = await YouTubeMusic.ReadAsync();
+                        if (song != null && YouTubeMusic.Verified) {
+                            first ??= song.SongName;
+                            if (first != song.SongName) return 0;
+                        }
+                        await Task.Delay(1000);
+                    }
+                    return first == null ? 20 : 21;
+                }).GetAwaiter().GetResult();
+            }
             if (args[0] == "--probe") {
                 var song = Task.Run(YouTubeMusic.ReadAsync).GetAwaiter().GetResult();
                 if (song == null) return 10;
@@ -58,7 +73,23 @@ internal static class Entry {
         return 14;
     }
 
+    static bool CheckTrust() {
+        var trust = new YouTubeMusic.TabTrust();
+        return !trust.Match("A", false, 0) && trust.Match("A", true, 1) &&
+            trust.Match("A", false, 4000) && trust.Match("A", false, 17500) &&
+            !trust.Match("B", false, 18000) && !trust.Match("A", false, 19000) &&
+            trust.Match("A", true, 20000) && !trust.Match("A", false, 35001) &&
+            !trust.Match(null, false, 35002) &&
+            YouTubeMusic.Origin("https://music.youtube.com/") &&
+            !YouTubeMusic.Origin("http://music.youtube.com/") &&
+            !YouTubeMusic.Origin("https://music.youtube.com.example/") &&
+            !YouTubeMusic.Origin("https://music.youtube.com@fake.example/");
+    }
+
     static bool Checks() =>
+        CheckTrust() &&
+        YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya | YouTube Music - 音訊播放中") &&
+        !YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya Live | YouTube Music - 音訊播放中") &&
         YouTubeMusic.WindowMatches("A&B", "AB | YouTube Music - Google Chrome") &&
         !YouTubeMusic.WindowMatches("A&B", "AB | YouTube - Google Chrome") &&
         !YouTubeMusic.Matches("A&B", "AB | YouTube Music") &&
