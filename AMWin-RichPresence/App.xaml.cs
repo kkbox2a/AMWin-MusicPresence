@@ -264,6 +264,47 @@ namespace AMWin_RichPresence {
             }
         }
 
+        // Only defer clearing an already published browser activity. No cached
+        // song is ever passed back into arbitration or sent during this interval.
+        internal enum BrowserSource { None, Apple, YouTube }
+        internal sealed class TrackGap {
+            internal const int LimitMs = 2200;
+            internal BrowserSource Published { get; private set; }
+            internal long Deadline { get; private set; }
+            internal void Publish(BrowserSource source) {
+                Published = source;
+                Deadline = 0;
+            }
+            internal bool Hold(long now, bool appleEnabled, bool youtubeEnabled) {
+                bool enabled = Published switch {
+                    BrowserSource.Apple => appleEnabled,
+                    BrowserSource.YouTube => youtubeEnabled,
+                    _ => false
+                };
+                if (!enabled) return false;
+                if (Deadline == 0) Deadline = now + LimitMs;
+                return now < Deadline;
+            }
+        }
+        private readonly TrackGap gap = new();
+
+        private int PollDelay(BrowserSource source, int normal) {
+            lock (gate) return gap.Published == source && gap.Deadline != 0 ? 180 : normal;
+        }
+
+        // A slow catalog request must not extend the deadline. Re-evaluate
+        // under the same lock so a late timeout cannot clear a newer track.
+        private async Task ExpireGap(long deadline) {
+            while (true) {
+                long remaining = deadline - Environment.TickCount64;
+                if (remaining <= 0) break;
+                await Task.Delay((int)remaining).ConfigureAwait(false);
+            }
+            lock (gate) {
+                if (!closed && gap.Deadline == deadline) RefreshPresence();
+            }
+        }
+
         private async Task WatchAppleWeb() {
             var browser = new AppleMusicBrowser();
             string? previous = null;
@@ -287,7 +328,7 @@ namespace AMWin_RichPresence {
                     webApple = next;
                     if (changed) RefreshPresence();
                 }
-                await Task.Delay(next == null ? 2500 : 1500);
+                await Task.Delay(PollDelay(BrowserSource.Apple, next == null ? 2500 : 1500));
             }
         }
 
@@ -311,7 +352,7 @@ namespace AMWin_RichPresence {
                     chrome = next;
                     RefreshPresence();
                 }
-                await Task.Delay(next != null || Environment.TickCount64 < keepYoutubeUntil ? 800 : 2200);
+                await Task.Delay(PollDelay(BrowserSource.YouTube, next != null || Environment.TickCount64 < keepYoutubeUntil ? 800 : 2200));
             }
         }
 
@@ -325,11 +366,27 @@ namespace AMWin_RichPresence {
             var song = useChrome ? chrome : ActiveApple;
             var winner = useChrome ? youtube : discordClient;
             try {
+                bool visible = cfg.EnableDiscordRP && song != null && (!song.IsPaused || cfg.ShowRPWhenMusicPaused);
+                long now = Environment.TickCount64;
+                bool pending = gap.Deadline != 0;
+                if (!visible && cfg.EnableDiscordRP && gap.Hold(now, cfg.EnableAppleWeb, cfg.YouTubeMusic)) {
+                    if (!pending) {
+                        _ = ExpireGap(gap.Deadline);
+                        logger?.Log($"Track gap: {gap.Published} waiting");
+                    }
+                    return;
+                }
+                if (pending) {
+                    var result = visible ? "replaced" : "cleared";
+                    logger?.Log($"Track gap: {gap.Published} {result} after {now - gap.Deadline + TrackGap.LimitMs} ms");
+                }
+                gap.Publish(!visible ? BrowserSource.None : useChrome ? BrowserSource.YouTube :
+                    song == webApple ? BrowserSource.Apple : BrowserSource.None);
                 if (useChrome) discordClient.Disable();
                 else if (cfg.EnableDiscordRP && cfg.YouTubeMusic && (song == null || (song.IsPaused && !cfg.ShowRPWhenMusicPaused)) && Environment.TickCount64 < keepYoutubeUntil)
                     youtube.ClearDuringTransition();
                 else youtube.Disable();
-                if (!cfg.EnableDiscordRP || song == null || (song.IsPaused && !cfg.ShowRPWhenMusicPaused)) {
+                if (!visible || song == null) {
                     winner.Disable();
                     return;
                 }

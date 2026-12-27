@@ -258,7 +258,25 @@ internal static class Entry {
             AppleMusicClientScraper.ParseSongAlbumArtist("Artist — A — B", true).Item2 == "A — B";
     }
 
-    static bool Checks() => SnapshotTest().GetAwaiter().GetResult() && MidnightTest() && AssetMergeTest() && RollbackTest() && RegressionChecks() &&
+    static bool GapTest() {
+        var gap = new App.TrackGap();
+        if (gap.Hold(0, true, true)) return false;
+        foreach (var source in new[] { App.BrowserSource.Apple, App.BrowserSource.YouTube }) {
+            gap.Publish(source);
+            if (!gap.Hold(100, true, true)) return false;
+            long expiry = gap.Deadline;
+            if (expiry != 100 + App.TrackGap.LimitMs || !gap.Hold(expiry - 1, true, true) ||
+                gap.Hold(expiry, true, true) || gap.Hold(expiry + 500, true, true)) return false;
+            gap.Publish(source);
+            if (gap.Deadline != 0 || !gap.Hold(3000, true, true) || gap.Deadline == expiry ||
+                gap.Hold(3010, source != App.BrowserSource.Apple, source != App.BrowserSource.YouTube)) return false;
+            gap.Publish(App.BrowserSource.None);
+            if (gap.Deadline != 0 || gap.Hold(3020, true, true)) return false;
+        }
+        return true;
+    }
+
+    static bool Checks() => GapTest() && SnapshotTest().GetAwaiter().GetResult() && MidnightTest() && AssetMergeTest() && RollbackTest() && RegressionChecks() &&
         Properties.Settings.Default.Properties["RPDisplayChoice"].DefaultValue.ToString() == "2" &&
         CheckBalanced() &&
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&
