@@ -128,6 +128,10 @@ internal static class Entry {
             YouTubeMusic.Unique(["Track |  Title"], [playing with { Caption = "Track | Title | YouTube Music - 音訊播放中" }]) == (0, null) &&
             YouTubeMusic.Unique(["Track Title"], [playing with { Caption = "Track\u00a0 Title | YouTube Music - 音訊播放中" }]) == (0, null) &&
             YouTubeMusic.Unique(["TrackTitle"], [playing with { Caption = "Track Title | YouTube Music - 音訊播放中" }]) == null &&
+            YouTubeMusic.Unique(["Song"], [playing with { Caption = playing.Caption + " - 高記憶體用量 - 811 MB" }]) == (0, null) &&
+            YouTubeMusic.Unique(["Song"], [playing with { Caption = playing.Caption + " - High memory usage - 1.2 GB" }]) == (0, null) &&
+            YouTubeMusic.Unique(["Song"], [playing with { Caption = playing.Caption + " - 高記憶體用量 - fake MB" }]) == null &&
+            YouTubeMusic.Unique(["Song"], [silent with { Caption = silent.Caption + " - 高記憶體用量 - 811 MB" }]) == null &&
             YouTubeMusic.Unique(["Song"], [silent, other]) == null &&
             YouTubeMusic.Unique(["Song"], [playing with { Caption = "Other Song | YouTube Music - 音訊播放中" }]) == null &&
             YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - 靜音" }]) == null &&

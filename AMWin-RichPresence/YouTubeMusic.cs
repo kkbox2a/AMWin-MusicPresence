@@ -12,6 +12,9 @@ namespace AMWin_RichPresence;
 internal static class YouTubeMusic {
     // Chromium collapses whitespace in accessible names, SMTC preserves the original metadata.
     private static string Normalize(string text) => Regex.Replace(text, @"\s+", " ").Trim();
+    // Chrome appends a localized memory badge after the audio marker.
+    internal static string TabCaption(string text) => Regex.Replace(Normalize(text),
+        @" - (?:高記憶體用量|High memory usage) - [0-9]{1,5}(?:[.,][0-9]{1,3})? (?:MB|GB)\z", "");
     internal static bool Matches(string title, string caption) {
         if (string.IsNullOrWhiteSpace(title)) return false;
         title = Normalize(title);
@@ -67,7 +70,7 @@ internal static class YouTubeMusic {
             if (tab.Current.ClassName != "Tab") continue;
             if (!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var item) ||
                 ((SelectionItemPattern)item).Current.IsSelected != selected) continue;
-            var name = tab.Current.Name;
+            var name = TabCaption(tab.Current.Name);
             if (Matches(title, name) && (selected || name.EndsWith("音訊播放中") || name.EndsWith("Audio playing")
                 || name.EndsWith("正在播放音訊") || name.EndsWith("正在播放音效")))
                 return window.Current.ProcessId + "/" + window.Current.NativeWindowHandle + "/" +
@@ -115,7 +118,7 @@ internal static class YouTubeMusic {
 
     internal static bool AudioMatch(string title, AudioTab tab) {
         if (tab.Selected && (tab.Url == null || !Origin(tab.Url))) return false;
-        var name = Normalize(tab.Caption);
+        var name = TabCaption(tab.Caption);
         foreach (var suffix in AudioMarkers) {
             if (!name.EndsWith(suffix, StringComparison.Ordinal)) continue;
             var caption = name[..^suffix.Length];
@@ -150,7 +153,7 @@ internal static class YouTubeMusic {
             foreach (AutomationElement tab in strip.FindAll(TreeScope.Descendants,
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))) {
                 if (tab.Current.ClassName != "Tab" || tab.Current.ProcessId != window.Current.ProcessId) continue;
-                var name = Normalize(tab.Current.Name);
+                var name = TabCaption(tab.Current.Name);
                 if (!name.Contains("YouTube Music", StringComparison.Ordinal) ||
                     !AudioMarkers.Any(a => name.EndsWith(a, StringComparison.Ordinal))) continue;
                 if (!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var item)) return new();

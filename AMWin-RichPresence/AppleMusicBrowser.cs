@@ -62,7 +62,7 @@ internal sealed class AppleMusicBrowser {
             foreach (AutomationElement tab in strip.FindAll(TreeScope.Descendants,
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))) {
                 if (tab.Current.ClassName != "Tab" || tab.Current.ProcessId != window.Current.ProcessId) continue;
-                string name = Clean(tab.Current.Name);
+                string name = YouTubeMusic.TabCaption(Clean(tab.Current.Name));
                 var suffix = markers.FirstOrDefault(m => name.EndsWith(m, StringComparison.Ordinal));
                 if (suffix == null) continue;
                 if (++audible > 1) { Reset(); return null; }
