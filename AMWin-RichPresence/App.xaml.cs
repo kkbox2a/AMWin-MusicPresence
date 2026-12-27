@@ -108,6 +108,20 @@ namespace AMWin_RichPresence {
                 logger = null;
             }
 
+            // OTA replaces only the EXE. A legacy .dll.config may still default
+            // to Artist even when the compiled default is SongName.
+            var settings = Prefs.Default;
+            if (!settings.SongStatusMigrated) {
+                settings.RPDisplayChoice = (int)AppleMusicDiscordClient.RPStatusDisplayOptions.SongName;
+                settings.SongStatusMigrated = true;
+                try {
+                    settings.Save();
+                    logger?.Log("Song status migration saved");
+                } catch (Exception ex) {
+                    logger?.Log("Song status migration save failed: " + ex.GetType().Name);
+                }
+            }
+
             // try to auto detect region
             if (AMWin_RichPresence.Properties.Settings.Default.AppleMusicRegion == "") {
                 var region = RegionInfo.CurrentRegion.Name.ToLower();

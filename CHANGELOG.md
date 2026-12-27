@@ -2,6 +2,11 @@
 
 每版下載、簽章與完整發布說明請見 [GitHub Releases](https://github.com/kkbox2a/AMWin-MusicPresence/releases)。
 
+## 1.11.3 舊版升級後自動顯示歌名
+
+- 首次執行會將 Discord 單行狀態設為歌曲名稱，包含舊設定檔指定演出者或平台的安裝。之後手動選擇的內容會保留。
+- 適用 Apple Music 與 YouTube Music。Chrome 擴充功能維持 1.1.5，無須重新載入。
+
 ## 1.11.2 YouTube Music 播放辨識與 Discord 歌名
 
 - 首頁、前景與背景優先核對擴充功能和 Windows 播放資料，缺少分頁歌名時也可同步。支援播放器額外附上的合作演出標註。

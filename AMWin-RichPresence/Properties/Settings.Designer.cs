@@ -285,6 +285,17 @@ namespace AMWin_RichPresence.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool SongStatusMigrated {
+            get {
+                return ((bool)(this["SongStatusMigrated"]));
+            }
+            set {
+                this["SongStatusMigrated"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool ChromeIntroSeen {
             get {
                 return ((bool)(this["ChromeIntroSeen"]));
