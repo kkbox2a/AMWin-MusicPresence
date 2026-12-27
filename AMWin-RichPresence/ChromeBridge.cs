@@ -103,16 +103,30 @@ internal static partial class ChromeBridge {
         if (title == null || id == null || title.Length > 512) return false;
         lock (gate) {
             if (id == "" && title == "") { tracks.Remove(source); return true; }
-            if (!Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{11}\z") || string.IsNullOrWhiteSpace(title)) return false;
+            if (id.Length != 0 && !Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{11}\z") || string.IsNullOrWhiteSpace(title)) return false;
             if (tracks.Count >= 32 && !tracks.ContainsKey(source)) tracks.Remove(tracks.MinBy(x => x.Value.Seen).Key);
             tracks[source] = (Clean(title), id, Environment.TickCount64);
+            return true;
+        }
+    }
+    // One verified document and one Windows player must agree. A missing ID
+    // allows text presence only, never a guessed watch URL.
+    internal static bool TryPlayback(string title, int players, out string? video) {
+        video = null;
+        if (players != 1) return false;
+        var normalized = Clean(title);
+        lock (gate) {
+            var matches = tracks.Values.Where(v => Environment.TickCount64 - v.Seen < 75000 &&
+                v.Title == normalized).Take(2).ToArray();
+            if (matches.Length != 1) return false;
+            video = matches[0].Id.Length == 0 ? null : matches[0].Id;
             return true;
         }
     }
     internal static string? Match(string title) {
         var normalized = Clean(title);
         lock (gate) {
-            var ids = tracks.Values.Where(v => Environment.TickCount64 - v.Seen < 150000 && v.Title == normalized)
+            var ids = tracks.Values.Where(v => Environment.TickCount64 - v.Seen < 75000 && v.Id.Length != 0 && v.Title == normalized)
                 .Select(v => v.Id).Distinct().ToArray();
             return ids.Length == 1 ? ids[0] : null;
         }
@@ -121,6 +135,10 @@ internal static partial class ChromeBridge {
         var source = Guid.NewGuid();
         byte[] Packet(string title, string id) => JsonSerializer.SerializeToUtf8Bytes(new {source,title,id});
         return DeploymentTest() && !Accept(Packet("Song","https://example.org/")) && Accept(Packet("Song","1234567890A")) &&
+            TryPlayback("Song", 1, out var id) && id == "1234567890A" &&
+            !TryPlayback("Other", 1, out _) && !TryPlayback("Song", 2, out _) &&
+            Accept(Packet("Song","")) && TryPlayback("Song", 1, out id) && id == null && Match("Song") == null &&
+            Accept(Packet("Song","1234567890A")) &&
             Match("Song") == "1234567890A" && Match("Other") == null && Accept(Packet("","")) && Match("Song") == null;
     }
 }

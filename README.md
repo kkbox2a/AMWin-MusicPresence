@@ -2,7 +2,11 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store 或 Chrome 網頁版）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.11.1) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.11.2) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.11.2 YouTube Music 首頁與前景播放
+
+擴充功能 1.1.1 只在播放器和媒體資訊歌名一致時回報播放。單一 Chrome 或 PWA 播放來源與近期唯一的同名文件回報吻合時，直接使用 Windows 的歌曲與進度，不再要求分頁標題包含歌名。嚴格模式也接受此來源驗證。無可信影片 ID 時只顯示歌曲資訊，不推測連結。沒有符合的回報時才走原本的視窗辨識。已播放時重啟程式可能要等下一次回報。
 
 ## 1.11.1 Chrome 安裝精靈
 

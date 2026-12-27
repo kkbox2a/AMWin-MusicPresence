@@ -29,7 +29,7 @@ chrome.runtime.onMessage.addListener((m,s,reply) => {
     return true;
   }
   if (typeof m?.title !== 'string' || m.title.length > 512 ||
-      typeof m.id !== 'string' || !(m.id === '' && !m.title || /^[A-Za-z0-9_-]{11}$/.test(m.id) && m.title)) return;
+      typeof m.id !== 'string' || !(m.id === '' || /^[A-Za-z0-9_-]{11}$/.test(m.id) && m.title)) return;
   notify({source:s.documentId,title:m.title,id:m.id}).then(reply);
   return true;
 });

@@ -27,7 +27,8 @@
     const id = watch.searchParams.get('v');
     if (watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
         ids.size === 0 && clean(document.title) === title + ' | YouTube Music') return {title:song, id};
-    return null;
+    // A playing track can have album artwork but no trusted video URL.
+    return {title:song, id:''};
   }
   let bar, last = '', due = 0, busy = false, wake;
   const observer = new MutationObserver(check);
@@ -55,7 +56,7 @@
     if (!chrome.runtime?.id || busy) return;
     busy = true; last = key;
     chrome.runtime.sendMessage(message).then(ok => {
-      due = message.id ? Date.now() + (ok ? 55000 : 12000) : Infinity;
+      due = message.title ? Date.now() + (ok ? 20000 : 8000) : Infinity;
     }, () => { due = Date.now() + 15000; }).finally(() => { busy = false; });
   }
   // Active playback already reports the worker version with every heartbeat.
@@ -67,6 +68,10 @@
   const idle = setInterval(checkVersion, 120000);
   checkVersion();
   const timer = setInterval(check, 1800);
-  document.addEventListener('visibilitychange', check);
+  document.addEventListener('visibilitychange', () => { if (last && !document.hidden) due = 0; check(); });
+  window.addEventListener('pagehide', () => {
+    if (chrome.runtime?.id && last) chrome.runtime.sendMessage({title:'',id:''}).catch(() => {});
+    last = '';
+  });
   check();
 })();

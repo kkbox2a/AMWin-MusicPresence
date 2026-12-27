@@ -253,7 +253,15 @@ internal static class YouTubeMusic {
         string? id;
         bool verified;
         int index = 0;
-        if (pwa.Length > 0) {
+        // Verify playback before asking Chrome UI Automation for tab captions.
+        // The homepage can show only "YouTube Music", and the selected tab's
+        // document may not implement ValuePattern. Neither invalidates a live report.
+        bool fromBridge = false;
+        id = null;
+        if (ChromeBridge.Enabled && ChromeBridge.TryPlayback(tracks[0].Title, playing.Length, out id)) {
+            trust.Reset();
+            fromBridge = verified = true;
+        } else if (pwa.Length > 0) {
             trust.Reset();
             if (pwa.Length != 1 || !PwaDocument(tracks[0].Title, out id)) return null;
             verified = true;
@@ -269,7 +277,10 @@ internal static class YouTubeMusic {
         var session = sessions[index];
         Verified = verified;
         Source = pwa.Length == 1 ? "PWA" : strict ? "strict tab" : "balanced tab";
-        if (ChromeBridge.Enabled) {
+        if (fromBridge) {
+            Source = (pwa.Length == 1 ? "PWA" : "Chrome") + " / extension + Windows";
+            if (id == null) CoverStatus = "no verified video";
+        } else if (ChromeBridge.Enabled) {
             var direct = ChromeBridge.Match(media.Title);
             if (direct != null && tracks.Count(t => t.Title == media.Title) == 1) {
                 id = direct;
