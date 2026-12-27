@@ -1,8 +1,10 @@
 # PowerShell 7 on Windows. The signing key is never part of the checkout.
 param([string]$Dotnet = 'dotnet', [switch]$Sign)
 $ErrorActionPreference = 'Stop'
-$out = Join-Path $PSScriptRoot 'artifacts'
 $project = Join-Path $PSScriptRoot 'AMWin-RichPresence'
+$version = ([xml](Get-Content "$project/AMWin-RichPresence.csproj" -Raw)).Project.PropertyGroup.Version
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version' }
+$out = Join-Path $PSScriptRoot "artifacts/v$version"
 & $Dotnet publish $project -c Release -r win-x64 --self-contained true -o $out -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None
 if ($LASTEXITCODE) { throw 'Publish failed' }
 $file = Join-Path $out 'AMWin-MusicPresence.exe'

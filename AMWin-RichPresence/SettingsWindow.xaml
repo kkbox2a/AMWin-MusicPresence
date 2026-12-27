@@ -60,6 +60,8 @@
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=YouTubeMusic, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同步 Chrome 的 YouTube Music 至 Discord"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=PreferYouTube, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同時播放時優先顯示 YouTube Music"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=AutomaticInstall, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="自動安裝已簽章的更新並重啟（含測試版）"/>
+                                <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=UploadCover, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="無歌曲網址時，上傳 YouTube Music 縮圖"/>
+                                <TextBlock Margin="40 0 0 10" FontSize="12" TextWrapping="Wrap" Text="僅上傳裁切後的縮圖至 tmpfiles.org，公開連結預計保留 1 小時。第三方快取可能更久。"/>
                                 <Button Click="UpdateNow" Content="立即檢查更新"/>
                                 <TextBlock
                                     x:Name="SectionTitleGeneral"
@@ -99,6 +101,7 @@
                                         Margin="10 0 0 0"
                                         SelectionChanged="ComboBox_Language_SelectionChanged">
                                         <ComboBoxItem x:Name="ComboBoxItem_LanguageSystem" Tag="" Content="System default (System default)"/>
+                                        <ComboBoxItem x:Name="ComboBoxItem_LanguageTraditionalChinese" Tag="zh-TW" Content="繁體中文（台灣）"/>
                                         <ComboBoxItem x:Name="ComboBoxItem_LanguageEnglish" Tag="en" Content="English (English)"/>
                                         <ComboBoxItem x:Name="ComboBoxItem_LanguageGerman" Tag="de" Content="German (Deutsch)"/>
                                         <ComboBoxItem x:Name="ComboBoxItem_LanguageTurkish" Tag="tr" Content="Turkce (Türkçe)"/>

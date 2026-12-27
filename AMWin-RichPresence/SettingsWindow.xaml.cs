@@ -86,6 +86,7 @@ namespace AMWin_RichPresence {
             }
 
             ComboBox_Language.SelectedItem = selectedLanguage switch {
+                "zh-TW" => ComboBoxItem_LanguageTraditionalChinese,
                 "en" => ComboBoxItem_LanguageEnglish,
                 "de" => ComboBoxItem_LanguageGerman,
                 "tr" => ComboBoxItem_LanguageTurkish,

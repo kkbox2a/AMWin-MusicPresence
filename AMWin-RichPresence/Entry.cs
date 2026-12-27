@@ -11,13 +11,30 @@ internal static class Entry {
             App.Main();
             return 0;
         }
-        // Diagnostics never initialise Discord or output media metadata.
+        // Diagnostics never initialise Discord. Only --art-probe with explicit opt-in can send artwork.
         try {
             if (args[0] == "--ui-test") {
+                System.Globalization.CultureInfo.CurrentUICulture = new("zh-TW");
+                if (Properties.Localisation.Taskbar_Exit_Title != "結束") return 15;
                 var app = new App(true);
                 app.InitializeComponent();
                 _ = new SettingsWindow();
                 return 0;
+            }
+            if (args[0] == "--cover-test") {
+                using var icon = typeof(Entry).Assembly.GetManifestResourceStream("TestIcon")!;
+                var host = new CoverHost();
+                var data = CoverHost.Square(icon);
+                if (host.Publish(data, () => false).GetAwaiter().GetResult() != null) return 16;
+                var url = host.Publish(data, () => true).GetAwaiter().GetResult();
+                return url != null && host.Publish(data, () => true).GetAwaiter().GetResult() == url ? 0 : 17;
+            }
+            if (args[0] == "--art-probe") {
+                var song = Task.Run(() => YouTubeMusic.ReadAsync(() => Properties.Settings.Default.UploadCover &&
+                    Properties.Settings.Default.EnableRPCoverImages && Properties.Settings.Default.YouTubeMusic &&
+                    Properties.Settings.Default.EnableDiscordRP)).GetAwaiter().GetResult();
+                if (song == null) return 10;
+                return song.CoverArtUrl == null ? 18 : 0;
             }
             if (args[0] == "--probe") {
                 var song = Task.Run(YouTubeMusic.ReadAsync).GetAwaiter().GetResult();
@@ -40,7 +57,9 @@ internal static class Entry {
         !YouTubeMusic.Matches("Song", "Other Song | YouTube Music") &&
         YouTubeMusic.VideoId("https://music.youtube.com/watch?v=0123456789A&list=test") == "0123456789A" &&
         YouTubeMusic.VideoId("https://music.youtube.com.example/watch?v=0123456789A") == null &&
-        App.UseChrome(true, false, false) && !App.UseChrome(true, true, false) &&
+        CoverHost.Direct("https://tmpfiles.org.evil/abcd1234/cover.png","") == null &&
+        CoverHost.Direct("https://tmpfiles.org/abcd1234/cover.png","https://tmpfiles.org/dl/1234567890.12345678/other/cover.png") == null &&
+        App.NormalizeLanguageCode("zh-TW") == "zh-TW" && App.UseChrome(true, false, false) && !App.UseChrome(true, true, false) &&
         App.UseChrome(true, true, true) && !App.UseChrome(false, false, true) &&
         Updates.Parse("v1.10.0") > Updates.Parse("v1.9.9") && Updates.Parse("v2.0.0/..") == null &&
         Properties.Settings.Default.Properties["YouTubeMusic"] != null &&

@@ -1,0 +1,336 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:schema id="root">
+    <xs:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xs:element name="root" ns1:IsDataSet="true">
+      <xs:complexType>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="metadata">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" />
+              </xs:sequence>
+              <xs:attribute name="name" use="required" type="xsd:string" />
+              <xs:attribute name="type" type="xsd:string" />
+              <xs:attribute name="mimetype" type="xsd:string" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="assembly">
+            <xs:complexType>
+              <xs:attribute name="alias" type="xsd:string" />
+              <xs:attribute name="name" type="xsd:string" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="data">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+                <xs:element name="comment" type="xsd:string" minOccurs="0" ns1:Ordinal="2" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" ns1:Ordinal="1" />
+              <xs:attribute name="type" type="xsd:string" ns1:Ordinal="3" />
+              <xs:attribute name="mimetype" type="xsd:string" ns1:Ordinal="4" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="resheader">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" />
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+      </xs:complexType>
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Settings_General_UpdateOnStartup" xml:space="preserve">
+    <value>啟動時檢查更新，之後每 12 小時檢查一次</value>
+  </data>
+  <data name="Settings_General_ComposerAsArtist" xml:space="preserve">
+    <value>將作曲家顯示為演出者</value>
+  </data>
+  <data name="Settings_General_RunOnWindowsStartup" xml:space="preserve">
+    <value>隨 Windows 啟動</value>
+  </data>
+  <data name="Settings_General_AppleMusicRegion" xml:space="preserve">
+    <value>Apple Music 地區</value>
+  </data>
+  <data name="Settings_Discord_SectionTitle" xml:space="preserve">
+    <value>Discord 動態狀態</value>
+  </data>
+  <data name="Settings_Discord_EnableRP" xml:space="preserve">
+    <value>啟用 Discord 動態狀態</value>
+  </data>
+  <data name="Settings_Discord_ShowAlbumArt" xml:space="preserve">
+    <value>顯示專輯封面</value>
+  </data>
+  <data name="Settings_Discord_ShowAlbumTitle" xml:space="preserve">
+    <value>顯示專輯名稱</value>
+  </data>
+  <data name="Settings_Discord_ShowWhenPaused" xml:space="preserve">
+    <value>暫停 Apple Music 時繼續顯示</value>
+  </data>
+  <data name="Settings_Discord_ShowAppleMusicIcon" xml:space="preserve">
+    <value>顯示音樂平台小圖示</value>
+  </data>
+  <data name="Settings_Discord_UserStatusDisplay" xml:space="preserve">
+    <value>Discord 狀態顯示內容</value>
+  </data>
+  <data name="Settings_Discord_ClientChoice" xml:space="preserve">
+    <value>傳送動態至</value>
+  </data>
+  <data name="Settings_Discord_ClientChoice_Description" xml:space="preserve">
+    <value>同時開啟多個 Discord 版本時，選擇要接收動態的版本。只使用一個版本時，請選擇自動。</value>
+  </data>
+  <data name="Settings_Discord_ClientChoice_Auto" xml:space="preserve">
+    <value>自動選擇執行中的版本</value>
+  </data>
+  <data name="Settings_Discord_ClientChoice_Stable" xml:space="preserve">
+    <value>Discord 正式版</value>
+  </data>
+  <data name="Settings_Discord_ClientChoice_PTB" xml:space="preserve">
+    <value>Discord PTB</value>
+  </data>
+  <data name="Settings_Discord_ClientChoice_Canary" xml:space="preserve">
+    <value>Discord Canary</value>
+  </data>
+  <data name="Settings_Discord_UserStatusDisplay_Artist" xml:space="preserve">
+    <value>演出者名稱</value>
+  </data>
+  <data name="Settings_Discord_UserStatusDisplay_SongName" xml:space="preserve">
+    <value>歌曲名稱</value>
+  </data>
+  <data name="Settings_Discord_UserStatusDisplay_AppleMusic" xml:space="preserve">
+    <value>音樂平台名稱</value>
+  </data>
+  <data name="Settings_Discord_Lyrics_SectionTitle" xml:space="preserve">
+    <value>同步歌詞</value>
+  </data>
+  <data name="Settings_Discord_Lyrics_EnableLyrics" xml:space="preserve">
+    <value>在動態中顯示歌詞</value>
+  </data>
+  <data name="Settings_Discord_Lyrics_ShowDuringBreak" xml:space="preserve">
+    <value>間奏期間保留歌詞</value>
+  </data>
+  <data name="Settings_Discord_Lyrics_OpenCache" xml:space="preserve">
+    <value>開啟歌詞快取資料夾</value>
+  </data>
+  <data name="Settings_Discord_Lyrics_ClearCache" xml:space="preserve">
+    <value>清除歌詞快取</value>
+  </data>
+  <data name="Settings_Scrobbling_SectionTitle" xml:space="preserve">
+    <value>播放紀錄</value>
+  </data>
+  <data name="Settings_Scrobbling_CleanAlbumName" xml:space="preserve">
+    <value>簡化專輯名稱</value>
+  </data>
+  <data name="Settings_Scrobbling_CleanSongName" xml:space="preserve">
+    <value>簡化歌曲名稱</value>
+  </data>
+  <data name="Settings_Scrobbling_CleanSongName_Description" xml:space="preserve">
+    <value>移除歌名中的附加文字，例如「(Mixed)」和「[Mixed]」。</value>
+  </data>
+  <data name="Settings_Scrobbling_ScrobblePrimaryArtist" xml:space="preserve">
+    <value>只記錄第一位演出者</value>
+  </data>
+  <data name="Settings_Scrobbling_SongDurationChoice" xml:space="preserve">
+    <value>使用 Apple Music 網站提供的歌曲長度</value>
+  </data>
+  <data name="Settings_Scrobbling_ScrobbleTime" xml:space="preserve">
+    <value>記錄播放前的最長等待時間</value>
+  </data>
+  <data name="Settings_Scrobbling_LastFM_SectionTitle" xml:space="preserve">
+    <value>Last.fm</value>
+  </data>
+  <data name="Settings_Scrobbling_LastFM_ApiKey" xml:space="preserve">
+    <value>API 金鑰</value>
+  </data>
+  <data name="Settings_Scrobbling_LastFM_ApiSecret" xml:space="preserve">
+    <value>API 密鑰</value>
+  </data>
+  <data name="Settings_Scrobbling_LastFM_Username" xml:space="preserve">
+    <value>使用者名稱</value>
+  </data>
+  <data name="Settings_Scrobbling_LastFM_Password" xml:space="preserve">
+    <value>密碼</value>
+  </data>
+  <data name="Settings_Scrobbling_ListenBrainz_SectionTitle" xml:space="preserve">
+    <value>ListenBrainz</value>
+  </data>
+  <data name="Settings_Scrobbling_ListenBrainz_UserToken" xml:space="preserve">
+    <value>使用者權杖</value>
+  </data>
+  <data name="Settings_Scrobbling_LastFM_Enable" xml:space="preserve">
+    <value>將播放紀錄傳送到 Last.fm</value>
+  </data>
+  <data name="Settings_Scrobbling_ListenBrainz_Enable" xml:space="preserve">
+    <value>將播放紀錄傳送到 ListenBrainz</value>
+  </data>
+  <data name="Settings_Scrobbling_LastFM_SaveCredentials" xml:space="preserve">
+    <value>儲存登入資訊</value>
+  </data>
+  <data name="Message_ClearLyricCache" xml:space="preserve">
+    <value>確定要刪除所有已儲存的歌詞嗎？</value>
+  </data>
+  <data name="Message_ClearLyricCache_Title" xml:space="preserve">
+    <value>刪除歌詞快取</value>
+  </data>
+  <data name="Message_ClearedLyricCache" xml:space="preserve">
+    <value>已刪除所有儲存的歌詞。</value>
+  </data>
+  <data name="Message_ClearedLyricCache_Title" xml:space="preserve">
+    <value>歌詞已刪除</value>
+  </data>
+  <data name="Message_ClearLyricCache_Fail" xml:space="preserve">
+    <value>無法刪除歌詞，原因為</value>
+  </data>
+  <data name="Message_Error" xml:space="preserve">
+    <value>錯誤</value>
+  </data>
+  <data name="Message_ClearLyricCache_FailNotFound" xml:space="preserve">
+    <value>找不到已儲存的歌詞。</value>
+  </data>
+  <data name="Message_Information" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="Message_LastFM_Authentication_Title" xml:space="preserve">
+    <value>Last.fm 驗證</value>
+  </data>
+  <data name="Message_LastFM_Authentication_Fail" xml:space="preserve">
+    <value>無法驗證 Last.fm 帳號。請確認使用者名稱及密碼正確，且帳號未遭鎖定。</value>
+  </data>
+  <data name="Message_ListenBrainz_Authentication_Title" xml:space="preserve">
+    <value>ListenBrainz 驗證</value>
+  </data>
+  <data name="Message_LastFM_Authentication_Success" xml:space="preserve">
+    <value>Last.fm 帳號驗證成功。</value>
+  </data>
+  <data name="Message_ListenBrainz_Authentication_Fail" xml:space="preserve">
+    <value>無法驗證 ListenBrainz 帳號，請確認使用者權杖正確。</value>
+  </data>
+  <data name="Message_ListenBrainz_Authentication_Success" xml:space="preserve">
+    <value>ListenBrainz 帳號驗證成功。</value>
+  </data>
+  <data name="DiscordButton_ListenOnAppleMusic" xml:space="preserve">
+    <value>在 Apple Music 聆聽</value>
+  </data>
+  <data name="DiscordButton_ViewArtist" xml:space="preserve">
+    <value>查看演出者</value>
+  </data>
+  <data name="Message_AppUpdate_Title" xml:space="preserve">
+    <value>有新版本</value>
+  </data>
+  <data name="Message_AppUpdate" xml:space="preserve">
+    <value>發現新版本，是否查看發行頁面？</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Settings_TimeUnitSeconds" xml:space="preserve">
+    <value>秒</value>
+  </data>
+  <data name="Settings_General_TooltipAppleMusicRegionError" xml:space="preserve">
+    <value>地區代碼無效</value>
+  </data>
+  <data name="Settings_General_ComposerAsArtist_Description" xml:space="preserve">
+    <value>播放古典音樂時，以作曲家取代演出者。</value>
+  </data>
+  <data name="Settings_Discord_ShowAppleMusicIcon_Description" xml:space="preserve">
+    <value>在封面旁顯示 Apple Music 或 YouTube Music 的圖示。</value>
+  </data>
+  <data name="Settings_Discord_ShowAlbumTitle_Description" xml:space="preserve">
+    <value>在歌曲及演出者下方顯示專輯名稱。</value>
+  </data>
+  <data name="Settings_Discord_Lyrics_ShowDuringBreak_Description" xml:space="preserve">
+    <value>間奏期間繼續顯示上一行歌詞。</value>
+  </data>
+  <data name="Settings_General_AppleMusicRegion_Description" xml:space="preserve">
+    <value>請輸入 Apple 帳號所在的地區代碼，例如 TW。</value>
+  </data>
+  <data name="Settings_Scrobbling_SongDurationChoice_Description" xml:space="preserve">
+    <value>改從 Apple Music 取得歌曲長度，可能需要更多時間，但結果可能較準確。</value>
+  </data>
+  <data name="Settings_Scrobbling_ScrobbleTime_Description" xml:space="preserve">
+    <value>若歌曲尚未記錄，等待時間結束後就會送出播放紀錄。</value>
+  </data>
+  <data name="Message_Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Message_No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Settings_General_SectionTitle" xml:space="preserve">
+    <value>一般</value>
+  </data>
+  <data name="Settings_Discord_SectionTitleShort" xml:space="preserve">
+    <value>Discord 動態</value>
+  </data>
+  <data name="Settings_Scrobbling_CleanAlbumName_Description" xml:space="preserve">
+    <value>移除專輯名稱中的 Single、EP 等常見後綴。</value>
+  </data>
+  <data name="Taskbar_Settings_Title" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Taskbar_Exit_Title" xml:space="preserve">
+    <value>結束</value>
+  </data>
+  <data name="Settings_General_Language" xml:space="preserve">
+    <value>語言</value>
+  </data>
+  <data name="Settings_General_Language_Description" xml:space="preserve">
+    <value>變更語言後，請重新啟動程式以套用所有變更。</value>
+  </data>
+  <data name="Settings_General_Language_System" xml:space="preserve">
+    <value>跟隨系統</value>
+  </data>
+  <data name="Settings_General_Language_English" xml:space="preserve">
+    <value>英文（English）</value>
+  </data>
+  <data name="Settings_General_Language_Turkish" xml:space="preserve">
+    <value>土耳其文（Türkçe）</value>
+  </data>
+  <data name="Settings_General_Language_Korean" xml:space="preserve">
+    <value>韓文（한국어）</value>
+  </data>
+  <data name="Settings_General_Language_Japanese" xml:space="preserve">
+    <value>日文（日本語）</value>
+  </data>
+  <data name="Settings_General_Language_Russian" xml:space="preserve">
+    <value>俄文（Русский）</value>
+  </data>
+  <data name="Settings_General_Language_Spanish" xml:space="preserve">
+    <value>西班牙文（西班牙）</value>
+  </data>
+  <data name="Message_RestartRequired_Title" xml:space="preserve">
+    <value>需要重新啟動</value>
+  </data>
+  <data name="Message_RestartRequired_Content" xml:space="preserve">
+    <value>要立即重新啟動程式以套用語言變更嗎？</value>
+  </data>
+  <data name="Settings_General_Language_German" xml:space="preserve">
+    <value>德文（Deutsch）</value>
+  </data>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="Settings_General_Language_Latam" xml:space="preserve">
+    <value>西班牙文（拉丁美洲）</value>
+  </data>
+  <data name="Settings_Scrobbling_SectionTitleShort" xml:space="preserve">
+    <value>播放紀錄</value>
+  </data>
+</root>

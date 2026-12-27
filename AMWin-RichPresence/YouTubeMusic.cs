@@ -24,7 +24,25 @@ internal static class YouTubeMusic {
         return result.Success ? result.Groups[1].Value : null;
     }
 
-    private static bool FindTab(string title, out string? video) {
+    private static string? trustedTab;
+    private static string? TabKey(AutomationElement window, string title) {
+        var strip = window.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Tab));
+        if (strip == null) return null;
+        foreach (AutomationElement tab in strip.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))) {
+            if (tab.Current.ClassName != "Tab") continue;
+            var name = tab.Current.Name;
+            if (Matches(title, name) && (name.EndsWith("音訊播放中") || name.EndsWith("Audio playing")
+                || name.EndsWith("正在播放音訊") || name.EndsWith("正在播放音效")))
+                return window.Current.ProcessId + "/" + window.Current.NativeWindowHandle + "/" +
+                    string.Join(".", tab.GetRuntimeId());
+        }
+        return null;
+    }
+
+    private static bool FindTab(string title, out string? video, out bool verified) {
+        verified = false;
         video = null;
         var ids = Process.GetProcessesByName("chrome").Select(p => { using (p) return p.Id; }).ToList();
         foreach (var handle in Win32.GetTopLevelWindows(ids)) {
@@ -37,37 +55,64 @@ internal static class YouTubeMusic {
                     if (document != null && document.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) {
                         string url = ((ValuePattern)value).Current.Value;
                         if (!Regex.IsMatch(url, @"^(?:https://)?music\.youtube\.com(?:/|$)")) continue;
+                        trustedTab = TabKey(window, title);
+                        verified = true;
                         video = VideoId(url);
                         return true;
                     }
                 }
-                // Restrict the tab lookup to Chrome's own tab strip.
-                var strip = window.FindFirst(TreeScope.Descendants,
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Tab));
-                if (strip == null) continue;
-                foreach (AutomationElement tab in strip.FindAll(TreeScope.Descendants,
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))) {
-                    if (tab.Current.ClassName != "Tab") continue;
-                    var name = tab.Current.Name;
-                    if (Matches(title, name) && (name.EndsWith("音訊播放中") || name.EndsWith("Audio playing")
-                        || name.EndsWith("正在播放音訊") || name.EndsWith("正在播放音效"))) return true;
+                var key = TabKey(window, title);
+                if (key != null) {
+                    verified = key == trustedTab;
+                    return true;
                 }
             } catch (ElementNotAvailableException) { }
         }
         return false;
     }
 
-    internal static async Task<AppleMusicInfo?> ReadAsync() {
+    internal static string CoverStatus { get; private set; } = "idle";
+    private static readonly CoverHost covers = new();
+    private static (string Title, string Artist, string Url, DateTime Until)? previous;
+
+    internal static Task<AppleMusicInfo?> ReadAsync() => ReadAsync(null);
+    internal static async Task<AppleMusicInfo?> ReadAsync(Func<bool>? allowed) {
+        CoverStatus = "idle";
         var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-        foreach (var session in manager.GetSessions()) {
-            if (!session.SourceAppUserModelId.Equals("Chrome", StringComparison.OrdinalIgnoreCase) ||
-                session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing) continue;
+        var sessions = manager.GetSessions().Where(s => s.SourceAppUserModelId.Equals("Chrome", StringComparison.OrdinalIgnoreCase) &&
+            s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing).ToArray();
+        if (sessions.Length != 1) trustedTab = null;
+        foreach (var session in sessions) {
             var media = await session.TryGetMediaPropertiesAsync();
-            if (media == null || !FindTab(media.Title, out var id)) continue;
+            if (media == null || !FindTab(media.Title, out var id, out var verified)) continue;
             var song = new AppleMusicInfo(media.Title, "", media.AlbumTitle ?? "", media.Artist ?? "") { IsPaused = false };
             if (id != null) {
+                CoverStatus = "YouTube";
                 song.SongUrl = "https://music.youtube.com/watch?v=" + id;
                 song.CoverArtUrl = $"https://i.ytimg.com/vi/{id}/hqdefault.jpg";
+            }
+            if (allowed != null && allowed()) {
+                if (id == null && sessions.Length == 1 && verified && media.Thumbnail != null) {
+                    try {
+                        song.CoverArtUrl = await covers.Resolve(media.Thumbnail, allowed);
+                        if (song.CoverArtUrl == null && allowed()) CoverStatus = "unavailable";
+                        else if (song.CoverArtUrl != null) CoverStatus = "verified PNG";
+                    } catch (Exception ex) when (ex is not OutOfMemoryException) {
+                        CoverStatus = "unavailable " + ex.GetType().Name;
+                    }
+                    if (song.CoverArtUrl != null) {
+                        var current = await session.TryGetMediaPropertiesAsync();
+                        if (current?.Title != media.Title || current.Artist != media.Artist ||
+                            session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                            return null;
+                        if (!allowed()) song.CoverArtUrl = null;
+                    }
+                }
+                if (verified && song.CoverArtUrl != null)
+                    previous = (song.SongName, song.SongArtist, song.CoverArtUrl, DateTime.UtcNow.AddMinutes(4));
+                if (!verified && previous is { } last && last.Title == song.SongName &&
+                    last.Artist == song.SongArtist && last.Until > DateTime.UtcNow)
+                    song.CoverArtUrl = last.Url;
             }
             var timeline = session.GetTimelineProperties();
             if (timeline != null && timeline.EndTime > timeline.Position && timeline.Position >= TimeSpan.Zero) {
@@ -79,6 +124,7 @@ internal static class YouTubeMusic {
             }
             return song;
         }
+        trustedTab = null;
         return null;
     }
 }

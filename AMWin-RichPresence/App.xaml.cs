@@ -35,7 +35,8 @@ namespace AMWin_RichPresence {
                 "ja" => "ja",
                 "ru" => "ru",
                 "es" => "es",
-                "es-MX" => "es-MX",
+                "es-mx" => "es-MX",
+                "zh-hant" or "zh-hk" or "zh-mo" or "zh-tw" => "zh-TW",
                 _ => ""
             };
         }
@@ -43,7 +44,7 @@ namespace AMWin_RichPresence {
         internal static void ApplyLanguagePreference() {
             var languageCode = NormalizeLanguageCode(AMWin_RichPresence.Properties.Settings.Default.Language);
             var culture = languageCode == ""
-                ? InitialUICulture
+                ? (NormalizeLanguageCode(InitialUICulture.Name) == "zh-TW" ? CultureInfo.GetCultureInfo("zh-TW") : InitialUICulture)
                 : CultureInfo.GetCultureInfo(languageCode);
 
             Thread.CurrentThread.CurrentUICulture = culture;
@@ -217,13 +218,26 @@ namespace AMWin_RichPresence {
         private AppleMusicInfo? apple, chrome;
         private volatile bool closed;
 
+        private bool AllowCover() {
+            lock (gate) {
+                var cfg = Prefs.Default;
+                return !closed && cfg.EnableDiscordRP && cfg.YouTubeMusic && cfg.EnableRPCoverImages &&
+                    cfg.UploadCover && UseChrome(true, apple?.IsPaused == false, cfg.PreferYouTube);
+            }
+        }
+
         private async Task WatchMusic() {
+            string? lastCover = null;
             while (!closed) {
                 AppleMusicInfo? next = null;
                 try {
                     if (Prefs.Default.YouTubeMusic && Prefs.Default.EnableDiscordRP)
-                        next = await YouTubeMusic.ReadAsync();
+                        next = await YouTubeMusic.ReadAsync(AllowCover);
                 } catch (Exception e) { logger?.Log($"Chrome playback unavailable: {e.GetType().Name}"); }
+                if (lastCover != YouTubeMusic.CoverStatus) {
+                    lastCover = YouTubeMusic.CoverStatus;
+                    logger?.Log("YouTube Music artwork: " + lastCover);
+                }
                 lock (gate) {
                     chrome = next;
                     RefreshPresence();
