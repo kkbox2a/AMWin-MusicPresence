@@ -158,7 +158,15 @@ internal class AppleMusicDiscordClient {
             if (client == null) {
                 logger?.Log($"Tried to set Discord RP, but no client");
             } else {
-                client.SetPresence(rp);
+                if (YouTube) {
+                    var current = new SentTrack(songName, songArtist, songAlbum, amInfo.CoverArtUrl, amInfo.SongUrl,
+                        amInfo.PlaybackStart?.Ticks / TimeSpan.TicksPerSecond, amInfo.PlaybackEnd?.Ticks / TimeSpan.TicksPerSecond,
+                        showSmallImage, showBigImage, showAlbumTitle, statusDisplayOptions);
+                    if (isConnected && current == sent) return;
+                    client.SetPresence(rp);
+                    sent = current;
+                } else client.SetPresence(rp);
+                cleared = false;
                 // the IPC pipe can be down while the client keeps retrying, e.g. Discord
                 // restarting, or the pipe dropping along with a dock change
                 var what = isConnected ? "Set" : "Queued (not connected to Discord)";
@@ -176,6 +184,16 @@ internal class AppleMusicDiscordClient {
         }
         enabled = true;
         InitClient();
+    }
+    private sealed record SentTrack(string Title, string Artist, string Album, string? Image, string? Link,
+        long? Start, long? End, bool Small, bool Large, bool ShowAlbum, RPStatusDisplayOptions Display);
+    private SentTrack? sent;
+    private bool cleared;
+    public void ClearDuringTransition() {
+        if (!enabled || cleared) return;
+        client?.ClearPresence();
+        sent = null;
+        cleared = true;
     }
     public void Disable() {
         if (!enabled) {
@@ -212,6 +230,7 @@ internal class AppleMusicDiscordClient {
         client.Initialize();
     }
     private void DeinitClient() {
+        sent = null;
         isConnected = false;
         if (client != null) {
             client.Deinitialize();

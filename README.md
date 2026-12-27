@@ -2,7 +2,13 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store 或 Chrome 網頁版）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.9.1) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.9.2) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+
+## 1.9.2 YouTube Music 最小化切歌
+
+先在 Chrome 或 PWA 播放並確認已同步，再最小化。PWA 在視窗最小化且文件標題未刷新時，核對同一個已驗證的視窗與文件、YouTube Music 網域和唯一的專用媒體來源。超過 15 秒未能核對或重啟程式時，請還原視窗重新驗證。一般分頁繼續核對音訊標記與曲名，平衡模式會避開與分頁曲名不符的舊影片網址。
+
+切歌時若短暫找不到歌曲，先清除 Discord 活動並保留連線約 12 秒。封面處理較慢時可先顯示歌名與進度，再補上新圖。沒有可靠的影片網址時仍須自行啟用縮圖上傳才有自訂封面，第三方託管與 Discord 顯示可能延遲。未新增權限。
 
 ## 1.9.1 Chrome 最小化切歌
 
@@ -64,7 +70,7 @@ Chrome 有時會合併歌名中的連續空白，Windows 則保留原始文字�
 ## 來源與隱私
 
 * Apple Music 沿用上游每 5 秒以 FlaUI 讀取桌面介面，透過 music.apple.com 查封面和連結。歌詞、Last.fm 與 ListenBrainz 沿用上游設定，僅適用於 Apple Music 桌面版。上游本機日誌可能包含歌曲資訊。
-* YouTube Music 播放時約每 1.4 秒透過 Windows 媒體工作階段找播放中的 Chrome，並以 UI Automation 比對歌曲與視窗或分頁名稱。前景分頁比對文件網址，背景分頁採用播放音訊標記。只在能解析標準 watch?v= 網址時附歌曲連結與 i.ytimg.com 縮圖，其他情況若未取得縮圖則顯示 [Icons8](https://icons8.com/) 圖示。網址只保留影片 ID。
+* YouTube Music 播放時約每 0.8 秒透過 Windows 媒體工作階段找播放中的 Chrome，並以 UI Automation 比對歌曲與視窗或分頁名稱。前景分頁比對文件網址，背景分頁採用播放音訊標記。只在能解析標準 watch?v= 網址時附歌曲連結與 i.ytimg.com 縮圖，其他情況若未取得縮圖則顯示 [Icons8](https://icons8.com/) 圖示。網址只保留影片 ID。
 * Chrome 可能合併多個播放來源，背景名稱、語系、同名歌曲或網站偽造的標題可能造成漏判或誤判。若有隱私疑慮請取消同步。可使用 Chrome 分頁或從 Chrome 安裝的 YouTube Music PWA。
 * 兩個來源各自使用公開的 Discord Application ID，透過本機 Discord IPC 發出 Listening 活動。不需要 Discord 密碼、Token、瀏覽器擴充或遠端中繼伺服器。無法控制 Discord 對遊戲活動的排序。
 
@@ -74,6 +80,6 @@ Chrome 有時會合併歌名中的連續空白，Windows 則保留原始文字�
 
 Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts/v版本號。發行者使用 -Sign 與本機 Windows CNG 金鑰簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
-診斷參數 --mode-test 回傳 0 表示平衡模式、30 表示嚴格模式。--test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.9.1 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
+診斷參數 --mode-test 回傳 0 表示平衡模式、30 表示嚴格模式。--test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v1.9.2 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 
 2026-12-27 由 kkbox2a 從 [AMWin-RP v1.6.3](README-UPSTREAM.md) 修改。修改項目包括 YouTube Music 辨識、Discord 來源切換、獨立設定與捷徑、發行建置及簽章更新。保留上游授權與歷史，其他語言的原始文件僅描述上游版本。

@@ -94,6 +94,18 @@ internal static class Entry {
         return 14;
     }
 
+    static bool CheckPwa() {
+        const string good = "https://music.youtube.com/";
+        var t = new YouTubeMusic.TabTrust();
+        return !YouTubeMusic.AcceptPwa(t, "A", good, true, true, 1) &&
+            YouTubeMusic.AcceptPwa(t, "A", good, true, false, 2) &&
+            YouTubeMusic.AcceptPwa(t, "A", good, false, true, 3000) &&
+            !YouTubeMusic.AcceptPwa(t, "B", good, false, true, 3100) &&
+            YouTubeMusic.AcceptPwa(t, "A", good, true, false, 3200) &&
+            !YouTubeMusic.AcceptPwa(t, "A", "https://music.youtube.com.example/", true, true, 3300) &&
+            !YouTubeMusic.AcceptPwa(t, "A", good, false, true, 3400);
+    }
+
     static bool CheckTrust() {
         var trust = new YouTubeMusic.TabTrust();
         return !trust.Match("A", false, 0) && trust.Match("A", true, 1) &&
@@ -133,7 +145,7 @@ internal static class Entry {
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&
         !YouTubeMusic.IsPlayerApp("Chrome._crx_fake") &&
         !YouTubeMusic.IsPlayerApp("Chrome") &&
-        CheckTrust() &&
+        CheckTrust() && CheckPwa() &&
         YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya | YouTube Music - 音訊播放中") &&
         !YouTubeMusic.Matches("Toumeiya", "透明夜 - Toumeiya Live | YouTube Music - 音訊播放中") &&
         YouTubeMusic.WindowMatches("A&B", "AB | YouTube Music - Google Chrome") &&

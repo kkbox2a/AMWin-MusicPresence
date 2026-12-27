@@ -162,6 +162,10 @@ internal static class YouTubeMusic {
                     if (doc == null || !doc.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) return new();
                     url = ((ValuePattern)value).Current.Value;
                     if (!Origin(url)) continue;
+                    // The tab caption follows playback faster than the minimized document.
+                    // Keep origin checks but discard a stale video ID.
+                    if (IsIconic(hwnd) && !AudioMarkers.Any(m => name == Normalize(doc.Current.Name) + m))
+                        url = "https://music.youtube.com/";
                 }
                 found.Add(new(name, selected, url));
             }
@@ -174,30 +178,51 @@ internal static class YouTubeMusic {
         id.Equals("Chrome._crx_cinhimbnkkghhklpknlkffjgod", StringComparison.OrdinalIgnoreCase) ||
         id.Equals("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod", StringComparison.OrdinalIgnoreCase);
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hwnd);
+    private static readonly TabTrust pwaTrust = new();
+
+    // A minimized PWA may keep the previous document title and watch URL.
+    // Its dedicated Windows media ID, origin and previously verified window must agree.
+    internal static bool AcceptPwa(TabTrust identity, string key, string url, bool exact, bool minimized, long now) {
+        if (!Origin(url)) { identity.Reset(); return false; }
+        if (!minimized && !exact) return false;
+        return identity.Match(key, exact && !minimized, now);
+    }
+
     private static bool PwaDocument(string title, out string? video) {
         video = null;
         var processes = Process.GetProcessesByName("chrome").Select(p => { using (p) return p.Id; }).ToList();
-        bool matched = false;
+        (string Key, string Url, bool Exact, bool Minimized)? candidate = null;
         foreach (var hwnd in Win32.GetTopLevelWindows(processes)) {
             var window = AutomationElement.FromHandle(hwnd);
             if (window.Current.ClassName != "Chrome_WidgetWin_1" || window.Current.Name != "YouTube Music") continue;
             var doc = window.FindFirst(TreeScope.Descendants,
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
-            if (doc == null || !Matches(title, doc.Current.Name) ||
-                !doc.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) continue;
-            var url = ((ValuePattern)value).Current.Value;
-            if (!Origin(url)) continue;
-            if (matched) return false;
-            matched = true;
-            video = VideoId(url);
+            if (candidate != null || doc == null || !doc.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) {
+                pwaTrust.Reset();
+                return false;
+            }
+            var key = $"{window.Current.ProcessId}/{hwnd}/{string.Join(".",doc.GetRuntimeId())}";
+            candidate = (key, ((ValuePattern)value).Current.Value, Matches(title, doc.Current.Name), IsIconic(hwnd));
         }
-        return matched;
+        if (candidate is not { } app || !AcceptPwa(pwaTrust, app.Key, app.Url, app.Exact, app.Minimized, Environment.TickCount64))
+            return false;
+        if (app.Exact) video = VideoId(app.Url);
+        return true;
     }
 
     internal static string Source { get; private set; } = "idle";
     internal static string CoverStatus { get; private set; } = "idle";
     private static readonly CoverHost covers = new();
+    private static Task<string?>? pending;
+    private static (string App, string Title, string? Artist, string? Album) pendingKey;
+    private static async Task<string?> ResolveCover(Windows.Storage.Streams.IRandomAccessStreamReference thumbnail, Func<bool> allowed) {
+        try { return await covers.Resolve(thumbnail, allowed); }
+        catch (Exception error) when (error is not OutOfMemoryException) { return null; }
+    }
     internal static void ForgetTab() {
+        pwaTrust.Reset();
         trust.Reset();
         Source = CoverStatus = "idle";
         Verified = false;
@@ -215,6 +240,7 @@ internal static class YouTubeMusic {
         var sessions = pwa.Length == 0 ? playing : pwa;
         Verified = false;
         bool strict = Properties.Settings.Default.StrictYouTube;
+        if (pwa.Length > 1 || (pwa.Length == 0 && playing.Length > 0)) pwaTrust.Reset();
         if (sessions.Length == 0) return null;
         if (!strict || sessions.Length != 1) trust.Reset();
         if (strict && sessions.Length != 1) return null;
@@ -251,8 +277,21 @@ internal static class YouTubeMusic {
         if (allowed != null && allowed()) {
             if (id == null && verified && media.Thumbnail != null) {
                 try {
-                    song.CoverArtUrl = await covers.Resolve(media.Thumbnail, MayUpload);
-                    if (song.CoverArtUrl == null && allowed()) CoverStatus = "unavailable";
+                    // A slow image host must not hold up the new song or timeline.
+                    // Serialize cache access and only consume results for the current track.
+                    var key = (session.SourceAppUserModelId, media.Title, media.Artist, media.AlbumTitle);
+                    if (pending != null && pending.IsCompleted && pendingKey != key) pending = null;
+                    if (pending == null) {
+                        pendingKey = key;
+                        pending = ResolveCover(media.Thumbnail, MayUpload);
+                        await Task.WhenAny(pending, Task.Delay(650));
+                    }
+                    if (pendingKey == key && pending.IsCompleted) {
+                        song.CoverArtUrl = await pending;
+                        pending = null;
+                    }
+                    if (pending != null) CoverStatus = "loading";
+                    else if (song.CoverArtUrl == null && allowed()) CoverStatus = "unavailable";
                     else if (song.CoverArtUrl != null) CoverStatus = "verified PNG";
                 } catch (Exception ex) when (ex is not OutOfMemoryException) {
                     CoverStatus = "unavailable " + ex.GetType().Name;

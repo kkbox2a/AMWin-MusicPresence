@@ -255,6 +255,7 @@ namespace AMWin_RichPresence {
             }
         }
 
+        private long keepYoutubeUntil;
         private async Task WatchMusic() {
             string? lastCover = null;
             while (!closed) {
@@ -270,10 +271,11 @@ namespace AMWin_RichPresence {
                     logger?.Log("YouTube Music artwork: " + lastCover);
                 }
                 lock (gate) {
+                    if (next != null) keepYoutubeUntil = Environment.TickCount64 + 12000;
                     chrome = next;
                     RefreshPresence();
                 }
-                await Task.Delay(next == null ? 2500 : 1400);
+                await Task.Delay(next != null || Environment.TickCount64 < keepYoutubeUntil ? 800 : 2200);
             }
         }
 
@@ -287,7 +289,10 @@ namespace AMWin_RichPresence {
             var song = useChrome ? chrome : ActiveApple;
             var winner = useChrome ? youtube : discordClient;
             try {
-                (useChrome ? discordClient : youtube).Disable();
+                if (useChrome) discordClient.Disable();
+                else if (cfg.EnableDiscordRP && cfg.YouTubeMusic && (song == null || (song.IsPaused && !cfg.ShowRPWhenMusicPaused)) && Environment.TickCount64 < keepYoutubeUntil)
+                    youtube.ClearDuringTransition();
+                else youtube.Disable();
                 if (!cfg.EnableDiscordRP || song == null || (song.IsPaused && !cfg.ShowRPWhenMusicPaused)) {
                     winner.Disable();
                     return;
