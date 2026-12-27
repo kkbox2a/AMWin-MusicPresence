@@ -30,7 +30,9 @@ internal static class Entry {
                 var app = new App(true);
                 app.InitializeComponent();
                 _ = new SettingsWindow();
-                _ = new ChromeWizard();
+                var wizard = new ChromeWizard();
+                wizard.Show();
+                wizard.Close();
                 return 0;
             }
             if (args[0] == "--cover-test") {

@@ -1,7 +1,7 @@
 <Window x:Class="AMWin_RichPresence.ChromeWizard"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="AMWin · Chrome 安裝精靈" Width="530" SizeToContent="Height"
+ Style="{x:Null}" AllowsTransparency="False" Title="AMWin · Chrome 安裝精靈" Width="530" SizeToContent="Height"
  WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize" Background="#171A23"
  TextElement.Foreground="#F4F5FB" FontFamily="Microsoft JhengHei UI" FontSize="14">
  <StackPanel Margin="26,24">

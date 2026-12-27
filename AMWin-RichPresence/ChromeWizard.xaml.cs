@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Automation;
+using System.Runtime.InteropServices;
 
 namespace AMWin_RichPresence;
 
@@ -27,7 +29,7 @@ public partial class ChromeWizard : Window {
         InitializeComponent();
         Location.Text = ChromeBridge.Folder;
         timer.Tick += (_, _) => Check();
-        Closed += (_, _) => { closed = true; timer.Stop(); };
+        Closed += (_, _) => { closed = stopped = true; timer.Stop(); };
         Page(1, "連接 Chrome 與 YouTube Music",
             "精靈會驗證主程式簽章、設定本機連線，並開啟 Chrome 擴充功能頁和資料夾。請用平常播放音樂的 Chrome 設定檔。已有安裝時，修復會用內建版本覆蓋擴充功能檔案。",
             "開始設定");
@@ -50,14 +52,62 @@ public partial class ChromeWizard : Window {
         try { Process.Start(new ProcessStartInfo(ChromeBridge.Folder) { UseShellExecute = true }); }
         catch { Feedback.Text = "請複製上方路徑並貼到檔案總管。"; }
     }
-    void Browser(object sender, RoutedEventArgs e) {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumCallback callback, IntPtr data);
+    delegate bool EnumCallback(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr key, IntPtr flags);
+    const string ExtensionsUrl = "chrome://extensions/";
+    volatile bool stopped;
+    bool opening;
+
+    // Some Chrome builds ignore internal command-line URLs. Only address the new
+    // foreground Chrome window and its empty, focused native omnibox.
+    async Task<bool> Navigate(string chrome) {
+        var existing = new System.Collections.Generic.HashSet<IntPtr>();
+        EnumWindows((handle, _) => { existing.Add(handle); return true; }, IntPtr.Zero);
+        Process.Start(new ProcessStartInfo(chrome) { UseShellExecute = false,
+            ArgumentList = { "--new-window", ExtensionsUrl } });
+        bool submitted = false;
+        for (int i = 0; i < 30 && !stopped; i++) {
+            await Task.Delay(300);
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero || existing.Contains(hwnd)) continue;
+            var win = AutomationElement.FromHandle(hwnd);
+            if (win.Current.ClassName != "Chrome_WidgetWin_1") continue;
+            using var process = Process.GetProcessById(win.Current.ProcessId);
+            if (!string.Equals(process.MainModule?.FileName, chrome, StringComparison.OrdinalIgnoreCase)) continue;
+            var title = win.Current.Name;
+            if (title is "擴充功能 - Google Chrome" or "Extensions - Google Chrome") return true;
+            if (submitted || title is not ("新分頁 - Google Chrome" or "New Tab - Google Chrome")) continue;
+            var bar = win.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "view_1012"));
+            if (bar == null || bar.Current.ProcessId != process.Id ||
+                bar.Current.ControlType != ControlType.Edit || !bar.TryGetCurrentPattern(ValuePattern.Pattern, out var raw)) continue;
+            if (!bar.Current.HasKeyboardFocus) continue;
+            var field = (ValuePattern)raw;
+            if (field.Current.Value != "" || stopped || GetForegroundWindow() != hwnd) continue;
+            field.SetValue(ExtensionsUrl);
+            await Task.Delay(180);
+            if (stopped || GetForegroundWindow() != hwnd || !bar.Current.HasKeyboardFocus ||
+                field.Current.Value.TrimEnd('/') != ExtensionsUrl.TrimEnd('/')) return false;
+            PostMessage(hwnd, 0x100, 13, 0x1c0001);
+            PostMessage(hwnd, 0x101, 13, unchecked((int)0xc01c0001));
+            submitted = true;
+        }
+        return false;
+    }
+
+    async void Browser(object sender, RoutedEventArgs e) {
+        if (opening) return;
+        opening = true;
         try {
             var chrome = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86,
                 Environment.SpecialFolder.LocalApplicationData }
                 .Select(f => Path.Combine(Environment.GetFolderPath(f), @"Google\Chrome\Application\chrome.exe"))
                 .First(p => Path.IsPathFullyQualified(p) && File.Exists(p));
-            Process.Start(new ProcessStartInfo(chrome) { UseShellExecute = false, ArgumentList = { "chrome://extensions/" } });
-        } catch { Feedback.Text = "找不到 Chrome 或無法啟動。請在 Google Chrome 網址列輸入 chrome://extensions/。"; }
+            if (!await Task.Run(() => Navigate(chrome)) && !closed && step == 2)
+                Feedback.Text = "未確認擴充功能頁。請在 Chrome 網址列輸入 chrome://extensions/。";
+        } catch { if (step == 2) Feedback.Text = "請在 Google Chrome 網址列輸入 chrome://extensions/。"; }
+        finally { opening = false; if (!closed) { if (ReferenceEquals(sender, Next)) { Folder(sender, e); await Task.Delay(600); } if (!closed) Activate(); } }
     }
     async void Continue(object sender, RoutedEventArgs e) {
         if (step == 4) { Close(); return; }
@@ -81,9 +131,7 @@ public partial class ChromeWizard : Window {
             Later.Content = "關閉";
             Next.IsEnabled = true;
             Feedback.Text = "請只載入下方指定的 AMWin 資料夾。關閉精靈會保留已完成的設定。";
-            Folder(sender, e);
             Browser(sender, e);
-            Activate();
             since = Environment.TickCount64;
             timer.Start();
         } else {
