@@ -253,6 +253,17 @@ namespace AMWin_RichPresence {
 
         private AppleMusicInfo? ActiveApple => SelectApple(apple, Prefs.Default.EnableAppleWeb ? webApple : null);
 
+        // Chrome may recreate a tab's accessibility elements while minimizing or
+        // switching tracks. Re-read the complete snapshot once, including origin
+        // and ambiguity checks. Never reuse a partial result or the previous song.
+        internal static async Task<T> ReadChrome<T>(Func<Task<T>> read) {
+            try { return await read(); }
+            catch (System.Windows.Automation.ElementNotAvailableException) {
+                await Task.Delay(120);
+                return await read();
+            }
+        }
+
         private async Task WatchAppleWeb() {
             var browser = new AppleMusicBrowser();
             string? previous = null;
@@ -261,9 +272,12 @@ namespace AMWin_RichPresence {
                 AppleMusicInfo? next = null;
                 try {
                     if (cfg.EnableDiscordRP && cfg.EnableAppleWeb)
-                        next = await browser.ReadAsync(cfg.EnableRPCoverImages, cfg.AppleMusicRegion);
+                        next = await ReadChrome(() => browser.ReadAsync(cfg.EnableRPCoverImages, cfg.AppleMusicRegion));
                     else browser.Reset();
-                } catch (Exception) { browser.Reset(); }
+                } catch (Exception ex) {
+                    browser.Reset();
+                    logger?.Log("Apple Music web unavailable: " + ex.GetType().Name);
+                }
                 if (previous != browser.Status) {
                     previous = browser.Status;
                     logger?.Log("Apple Music web: " + previous);
@@ -284,7 +298,7 @@ namespace AMWin_RichPresence {
                 AppleMusicInfo? next = null;
                 try {
                     if (Prefs.Default.YouTubeMusic && Prefs.Default.EnableDiscordRP)
-                        next = await YouTubeMusic.ReadAsync(AllowCover);
+                        next = await ReadChrome(() => YouTubeMusic.ReadAsync(AllowCover));
                     else YouTubeMusic.ForgetTab();
                 } catch (Exception e) { logger?.Log($"Chrome playback unavailable: {e.GetType().Name}"); }
                 var status = YouTubeMusic.Source + " / " + YouTubeMusic.CoverStatus;

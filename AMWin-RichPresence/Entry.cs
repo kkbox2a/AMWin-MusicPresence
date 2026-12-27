@@ -150,6 +150,22 @@ internal static class Entry {
             YouTubeMusic.Unique(["Song"], [playing with { Caption = "Song | YouTube Music - Audio playing" }]) == (0, null);
     }
 
+    static async Task<bool> SnapshotTest() {
+        int calls = 0;
+        var result = await App.ReadChrome(() => ++calls == 1
+            ? Task.FromException<int>(new System.Windows.Automation.ElementNotAvailableException())
+            : Task.FromResult(2));
+        if (calls != 2 || result != 2) return false;
+        calls = 0;
+        try {
+            await App.ReadChrome(() => {
+                calls++;
+                return Task.FromException<int>(new System.Windows.Automation.ElementNotAvailableException());
+            });
+            return false;
+        } catch (System.Windows.Automation.ElementNotAvailableException) { return calls == 2; }
+    }
+
     static bool MidnightTest() {
         var root = Directory.CreateTempSubdirectory();
         try {
@@ -242,7 +258,7 @@ internal static class Entry {
             AppleMusicClientScraper.ParseSongAlbumArtist("Artist — A — B", true).Item2 == "A — B";
     }
 
-    static bool Checks() => MidnightTest() && AssetMergeTest() && RollbackTest() && RegressionChecks() &&
+    static bool Checks() => SnapshotTest().GetAwaiter().GetResult() && MidnightTest() && AssetMergeTest() && RollbackTest() && RegressionChecks() &&
         Properties.Settings.Default.Properties["RPDisplayChoice"].DefaultValue.ToString() == "2" &&
         CheckBalanced() &&
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&
