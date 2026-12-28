@@ -13,6 +13,17 @@ $refs=@('/nologo','/platform:x64',"/r:$f\System.Runtime.dll","/r:$env:windir\Sys
 
 即使靜音，遠端音訊也會回報 REMOTE_OUTPUT。未提供類型或類型不屬於揚聲器、耳機、耳麥的端點會回報 UNVERIFIED_OUTPUT。兩者在啟動時都回傳 2，監測中則停止並回傳 3。類型取自 [Windows 裝置屬性](https://learn.microsoft.com/en-us/windows/win32/coreaudio/pkey-audioendpoint-formfactor)。MUTED 仍需配合實體路由確認，虛擬驅動程式也可能自稱揚聲器。僅替換原始碼時，須先依上面指令重新編譯工具。
 
+### 有人值守的 RDP 短測
+
+預設仍拒絕遠端輸出。接收端的實體靜音狀態無法從遠端工作階段讀取。操作人員須先確認兩端 Windows 已靜音、所有播放應用使用同一路由，並能隨時暫停。每次重連都要重新確認。僅在符合上述條件時明確指定：
+
+```powershell
+.\Tools\QuietCheck.exe 0 --rdp-receiver-muted
+.\Tools\QuietCheck.exe 5 --rdp-receiver-muted
+```
+
+上限 10 分鐘，取樣間隔約一秒加上讀取時間。僅限作用中的 RDP 工作階段、唯一啟用的輸出端點、三個預設角色均指向該遠端端點且均靜音。RDP_MUTED_RECEIVER_ATTESTED 代表接收端由操作人員確認，不能作為本機實體輸出或無人長測的證據。若路由、連線、接收端靜音狀態改變或取樣停止，立即暫停播放。工具不能偵測兩次取樣之間的變化、接收端變更，也不會替你停止播放。
+
 可在上述 PowerShell 工作階段執行離線分類測試。
 
 ```powershell

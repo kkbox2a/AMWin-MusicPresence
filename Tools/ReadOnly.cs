@@ -8,8 +8,13 @@ namespace Handheld {
  [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Devices {}
  [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
  interface Enumerator {
-    void Skip0();
+    void EnumAudioEndpoints(int flow, uint state, out Endpoints endpoints);
     void GetDefaultAudioEndpoint(int flow,int role,out Device device);
+ }
+ [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ interface Endpoints {
+    void GetCount(out uint count);
+    void Item(uint index, out Device device);
  }
  [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
  interface Device {
@@ -58,9 +63,49 @@ namespace Handheld {
             finally { PropVariantClear(ref value); }
         } finally { if(store!=null) Marshal.ReleaseComObject(store); }
     }
-    static string initial;
-    public static string CheckMute() {
+    [DllImport("wtsapi32.dll", EntryPoint="WTSQuerySessionInformationW")]
+    static extern bool QuerySession(IntPtr server, int session, int info, out IntPtr buffer, out uint size);
+    [DllImport("wtsapi32.dll")]
+    static extern void WTSFreeMemory(IntPtr buffer);
+    static int SessionValue(int info, uint bytes) {
+        IntPtr data;
+        uint size;
+        if(!QuerySession(IntPtr.Zero, -1, info, out data, out size)) return -1;
+        try {
+            if(size!=bytes || data==IntPtr.Zero) return -1;
+            return bytes==2 ? Marshal.ReadInt16(data) : Marshal.ReadInt32(data);
+        } finally { WTSFreeMemory(data); }
+    }
+    static string OnlyRender(Enumerator list) {
+        Endpoints endpoints=null;
+        Device device=null;
+        try {
+            list.EnumAudioEndpoints(0,1,out endpoints); // eRender, DEVICE_STATE_ACTIVE
+            uint count; endpoints.GetCount(out count);
+            if(count!=1) return null;
+            endpoints.Item(0,out device);
+            string id; device.GetId(out id);
+            return id;
+        } finally {
+            if(device!=null) Marshal.ReleaseComObject(device);
+            if(endpoints!=null) Marshal.ReleaseComObject(endpoints);
+        }
+    }
+    public const string RemoteConfirmed="RDP_MUTED_RECEIVER_ATTESTED";
+    internal static string RemoteStatus(int protocol,int state,string only,string[] ids,
+                                        string[] forms,string first) {
+        if(protocol!=2 || state!=0) return "INACTIVE_OR_NON_RDP";
+        if(String.IsNullOrEmpty(only)) return "UNVERIFIED_OUTPUT";
+        for(int i=0;i<3;i++)
+            if(forms[i]!="REMOTE_OUTPUT" || ids[i]!=only) return "UNVERIFIED_OUTPUT";
+        return first!=null && first!=only ? "ROUTE_CHANGED" : RemoteConfirmed;
+    }
+    static string initial, initialRemote;
+    public static string CheckMute() { return CheckMute(false); }
+    public static string CheckMute(bool remote) {
         Enumerator list = (Enumerator)new Devices();
+        var ids=new string[3];
+        var forms=new string[3];
         string output = "";
         string warning = null;
         try {
@@ -77,10 +122,18 @@ namespace Handheld {
                     string status = OutputStatus(device);
                     if(warning == null || status == "REMOTE_OUTPUT") warning = status;
                     string name; device.GetId(out name); output+=name+";";
+                    ids[role]=name; forms[role]=status;
                 } finally {
                     if(volume!=null) Marshal.ReleaseComObject(volume);
                     if(device!=null) Marshal.ReleaseComObject(device);
                 }
+            }
+            if(remote) {
+                string only=OnlyRender(list);
+                // WTSClientProtocolType and WTSConnectState for this process's session.
+                string result=RemoteStatus(SessionValue(16,2),SessionValue(8,4),only,ids,forms,initialRemote);
+                if(result==RemoteConfirmed) initialRemote=only;
+                return result;
             }
         } finally { Marshal.ReleaseComObject(list); }
         if(warning!=null) return warning;
