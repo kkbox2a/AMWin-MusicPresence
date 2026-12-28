@@ -65,8 +65,20 @@ internal sealed class AppleMusicBrowser {
     internal void Reset() {
         trust.Reset();
         storefront = null;
-        start = null;
+        BreakTimeline();
         Status = "idle";
+    }
+
+    internal void BreakTimeline() {
+        start = null;
+        lastSeen = default;
+    }
+
+    internal bool ObservePlayback(DateTime now) {
+        var previous = lastSeen;
+        lastSeen = now;
+        return previous != default && now >= previous &&
+            now - previous < TimeSpan.FromMilliseconds(YouTubeMusic.TabTrust.GapMs);
     }
 
     internal static bool Origin(string url) => Regex.IsMatch(url, @"\Ahttps://music\.apple\.com(?:/|\z)");
@@ -164,7 +176,9 @@ internal sealed class AppleMusicBrowser {
         if (!song) {
             if (row.TryGetProperty("collectionId", out var albumId) && albumId.ToString() != match.Groups[2].Value)
                 return null;
-            var ids = uri.Query.TrimStart('?').Split('&').Where(p => p.StartsWith("i=", StringComparison.Ordinal)).ToArray();
+            if (uri.Query.Length <= 1) return null;
+            var ids = uri.Query[1..].Split('&')
+                .Where(p => p == "i" || p.StartsWith("i=", StringComparison.Ordinal)).ToArray();
             if (ids.Length != 1 || !Regex.IsMatch(ids[0], @"\Ai=[1-9][0-9]*\z")) return null;
             track = ids[0][2..];
         }
@@ -202,25 +216,25 @@ internal sealed class AppleMusicBrowser {
             s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing).ToArray();
         if (playing.Length != 1) {
             if (playing.Length > 1) Reset();
-            start = null;
+            BreakTimeline();
             return null;
         }
         var session = playing[0];
         var media = await session.TryGetMediaPropertiesAsync();
-        if (media == null || string.IsNullOrWhiteSpace(media.Title) || string.IsNullOrWhiteSpace(media.Artist)) return null;
+        if (media == null || string.IsNullOrWhiteSpace(media.Title) || string.IsNullOrWhiteSpace(media.Artist)) { BreakTimeline(); return null; }
         var player = Find(media.Title);
-        if (player == null) { start = null; return null; }
+        if (player == null) { BreakTimeline(); return null; }
         var now = DateTime.UtcNow;
         region = storefront ?? region.ToLowerInvariant();
         var identity = (media.Title, media.Artist, media.AlbumTitle ?? "", region);
+        bool continuous = ObservePlayback(now);
         if (track != identity) {
             // A new track on a continuously verified tab starts near the detection time.
-            start = !player.Selected && now - lastSeen < TimeSpan.FromMilliseconds(YouTubeMusic.TabTrust.GapMs) ? now : null;
+            start = !player.Selected && continuous ? now : null;
             track = identity;
             album = null;
             duration = 0;
         }
-        lastSeen = now;
         if (player.Selected && player.Position >= 0 && player.Position <= 86400) {
             var sample = now.AddSeconds(-player.Position);
             if (start == null || Math.Abs((sample-start.Value).TotalSeconds) > 2) start = sample;
@@ -230,8 +244,10 @@ internal sealed class AppleMusicBrowser {
             album = await catalog.Read(track, now, () => Lookup(track.Title, track.Artist, track.Album, region));
             var current = await session.TryGetMediaPropertiesAsync();
             if (current?.Title != track.Title || current.Artist != track.Artist || (current.AlbumTitle ?? "") != track.Album ||
-                session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing) {
+                BreakTimeline();
                 return null;
+            }
         }
         var name = track.Album.Length == 0 && artwork ? album?.Name ?? "" : track.Album;
         var song = new AppleMusicInfo(track.Title, "", name, track.Artist) {

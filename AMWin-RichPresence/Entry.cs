@@ -324,6 +324,8 @@ internal static class Entry {
             Link("/tw/album/title/501?i=101") != null || Link("/album/501?i=101") != null ||
             Link("/tw/song/name/102") != null || Link("/tw/album/name/500?i=102") != null ||
             Link("/tw/song/name/") != null || Link("/tw/album/?i=101") != null ||
+            Link("/album/500?i=101&i") != null || Link("/album/500?i&i=101") != null ||
+            Link("/album/500??i=101") != null || Link("/album/500?i=101&%69=102") != null ||
             Link("/album/500?i=0") != null || Link("/album/500?i=101&i=102") != null) return false;
         var pending = new TaskCompletionSource<AppleMusicBrowser.Album?>();
         var catalog = new AppleMusicBrowser.CatalogRequest();
@@ -339,6 +341,11 @@ internal static class Entry {
 
     static bool TimelineTest() {
         var now = DateTime.UtcNow;
+        var web = new AppleMusicBrowser();
+        if (web.ObservePlayback(now) || !web.ObservePlayback(now.AddSeconds(1))) return false;
+        web.BreakTimeline();
+        if (web.ObservePlayback(now.AddSeconds(2)) || web.ObservePlayback(now.AddSeconds(20)) ||
+            web.ObservePlayback(now)) return false;
         var song = new AppleMusicInfo("test", "", "", "");
         var one = TimeSpan.FromSeconds(1);
         YouTubeMusic.ApplyTimeline(song, now, TimeSpan.Zero, TimeSpan.MaxValue, now);

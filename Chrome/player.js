@@ -38,6 +38,12 @@
       retired = confirmed;
       confirmed = null;
     }
+    // A worker lookup can finish before artist or album metadata arrives.
+    // Fill missing fields even when the next native heartbeat is not due.
+    if (confirmed) {
+      confirmed.artist ||= artist;
+      confirmed.album ||= album;
+    }
     const returning = retired && retired.song === song &&
       (!retired.artist || artist === retired.artist) && (!retired.album || album === retired.album);
     const staleId = returning ? undefined : retired?.id;
