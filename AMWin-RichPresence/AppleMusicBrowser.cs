@@ -153,13 +153,22 @@ internal sealed class AppleMusicBrowser {
 
     // An album link needs the track's i parameter even when it is not first.
     // Discard tracking parameters without truncating the path or the song ID.
-    private static string? SongLink(string link) {
+    private static string? SongLink(string link, JsonElement row) {
         if (!Origin(link) || !Uri.TryCreate(link, UriKind.Absolute, out var uri)) return null;
+        var match = Regex.Match(uri.AbsolutePath,
+            @"\A/(?:[a-zA-Z]{2}/)?(song|album)/(?:[^/]+/)?([1-9][0-9]*)/?\z");
+        if (!match.Success) return null;
         string path = uri.GetLeftPart(UriPartial.Path);
-        if (Regex.IsMatch(uri.AbsolutePath, @"\A/(?:[a-zA-Z]{2}/)?song/")) return path;
-        if (!Regex.IsMatch(uri.AbsolutePath, @"\A/(?:[a-zA-Z]{2}/)?album/")) return null;
-        var ids = uri.Query.TrimStart('?').Split('&').Where(p => p.StartsWith("i=", StringComparison.Ordinal)).ToArray();
-        return ids.Length == 1 && Regex.IsMatch(ids[0], @"\Ai=[0-9]+\z") ? path + "?" + ids[0] : null;
+        bool song = match.Groups[1].Value == "song";
+        string track = match.Groups[2].Value;
+        if (!song) {
+            var ids = uri.Query.TrimStart('?').Split('&').Where(p => p.StartsWith("i=", StringComparison.Ordinal)).ToArray();
+            if (ids.Length != 1 || !Regex.IsMatch(ids[0], @"\Ai=[1-9][0-9]*\z")) return null;
+            track = ids[0][2..];
+        }
+        // The final path component of an album URL identifies the album, not the song.
+        if (row.TryGetProperty("trackId", out var id) && id.ToString() != track) return null;
+        return song ? path : path + "?i=" + track;
     }
 
     internal static Album? SelectAlbum(JsonDocument json, string title, string artist, string collection) {
@@ -176,7 +185,7 @@ internal sealed class AppleMusicBrowser {
             double seconds = row.TryGetProperty("trackTimeMillis", out var time) && time.ValueKind == JsonValueKind.Number &&
                 time.TryGetDouble(out var ms) && ms is > 0 and <= 86400000 ? ms/1000 : 0;
             var candidate = new Album(Artwork(art) ? art.Replace("100x100bb.jpg","600x600bb.jpg") : null,
-                SongLink(link), seconds, Field(row, "collectionName"));
+                SongLink(link, row), seconds, Field(row, "collectionName"));
             // Different editions may have identical titles and artists.
             if (result != null && result != candidate) return null;
             result = candidate;

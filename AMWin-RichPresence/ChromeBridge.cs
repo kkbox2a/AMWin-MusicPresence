@@ -22,7 +22,13 @@ internal static partial class ChromeBridge {
     static readonly string Manifest = Path.Combine(Root, "host.json");
     static readonly string Pipe = Host + "." + System.Diagnostics.Process.GetCurrentProcess().SessionId;
     static readonly object gate = new();
+    const int Capacity = 32;
+    const int LifetimeMs = 75000;
     static readonly Dictionary<Guid, (string Title, string Id, long Seen)> tracks = new();
+    // An evicted document can still make another report ambiguous. Keep
+    // only its title and expiry, never its ID, until it clears or expires.
+    static readonly Dictionary<Guid, (string Title, long Until)> displaced = new();
+    static long uncertainUntil;
     static int started;
     internal static bool Enabled { get; private set; }
 
@@ -45,7 +51,7 @@ internal static partial class ChromeBridge {
     internal static void Unregister() {
         if (Registered()) Registry.CurrentUser.DeleteSubKey(Key, false);
         Enabled = false;
-        lock (gate) tracks.Clear();
+        lock (gate) { tracks.Clear(); displaced.Clear(); uncertainUntil = 0; }
     }
     internal static void Start() {
         if (!Registered()) return;
@@ -102,10 +108,24 @@ internal static partial class ChromeBridge {
         string? title = e.GetProperty("title").GetString(), id = e.GetProperty("id").GetString();
         if (title == null || id == null || title.Length > 512) return false;
         lock (gate) {
-            if (id == "" && title == "") { tracks.Remove(source); return true; }
+            if (id == "" && title == "") { tracks.Remove(source); displaced.Remove(source); return true; }
             if (id.Length != 0 && !Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{11}\z") || string.IsNullOrWhiteSpace(title)) return false;
-            if (tracks.Count >= 32 && !tracks.ContainsKey(source)) tracks.Remove(tracks.MinBy(x => x.Value.Seen).Key);
-            tracks[source] = (Clean(title), id, Environment.TickCount64);
+            var now = Environment.TickCount64;
+            displaced.Remove(source);
+            if (tracks.Count >= Capacity && !tracks.ContainsKey(source)) {
+                var oldest = tracks.MinBy(x => x.Value.Seen);
+                tracks.Remove(oldest.Key);
+                var until = oldest.Value.Seen + LifetimeMs;
+                if (until > now) {
+                    if (displaced.Count >= Capacity) {
+                        var first = displaced.MinBy(x => x.Value.Until);
+                        displaced.Remove(first.Key);
+                        uncertainUntil = Math.Max(uncertainUntil, first.Value.Until);
+                    }
+                    displaced[oldest.Key] = (oldest.Value.Title, until);
+                }
+            }
+            tracks[source] = (Clean(title), id, now);
             return true;
         }
     }
@@ -118,8 +138,11 @@ internal static partial class ChromeBridge {
         if (players != 1) return false;
         var normalized = Clean(title);
         lock (gate) {
-            var matches = tracks.Values.Where(v => Environment.TickCount64 - v.Seen < 75000 &&
-                (v.Title == normalized || WithoutCredit(v.Title) == normalized || v.Title == WithoutCredit(normalized))).Take(2).ToArray();
+            var now = Environment.TickCount64;
+            var plain = WithoutCredit(normalized);
+            bool MatchesTitle(string s) => s == normalized || s == plain || WithoutCredit(s) == normalized;
+            if (now < uncertainUntil || displaced.Values.Any(v => v.Until > now && MatchesTitle(v.Title))) return false;
+            var matches = tracks.Values.Where(v => now - v.Seen < LifetimeMs && MatchesTitle(v.Title)).Take(2).ToArray();
             if (matches.Length != 1) return false;
             video = matches[0].Id.Length == 0 ? null : matches[0].Id;
             return true;
@@ -138,6 +161,22 @@ internal static partial class ChromeBridge {
             Accept(Packet("Song","1234567890A")) &&
             Accept(Other("Song")) && !TryPlayback("Song", 1, out _) && Accept(Other("")) &&
             TryPlayback("Song", 1, out id) && id == "1234567890A" &&
-            Accept(Packet("","")) && !TryPlayback("Song", 1, out _);
+            Accept(Packet("","")) && !TryPlayback("Song", 1, out _) && OverflowTest();
+    }
+
+    static bool OverflowTest() {
+        var sources = Enumerable.Range(0, Capacity + 1).Select(_ => Guid.NewGuid()).ToArray();
+        bool Send(int i, string title) => Accept(JsonSerializer.SerializeToUtf8Bytes(new {
+            source = sources[i], title, id = title == "" ? "" : i == 0 ? "1234567890A" : "1234567890B"
+        }));
+        try {
+            for (int i = 0; i < sources.Length; i++)
+                if (!Send(i, i < 2 ? "Same" : "Other" + i)) return false;
+            return !TryPlayback("Same", 1, out _) && TryPlayback("Other2", 1, out _) &&
+                Send(0, "") && TryPlayback("Same", 1, out var id) && id == "1234567890B";
+        } finally {
+            foreach (var source in sources) tracks.Remove(source);
+            foreach (var source in sources) displaced.Remove(source);
+        }
     }
 }
