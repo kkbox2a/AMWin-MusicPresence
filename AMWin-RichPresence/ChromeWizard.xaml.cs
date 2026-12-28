@@ -37,6 +37,7 @@ public partial class ChromeWizard : Window {
         Feedback.Text = "這是選用功能。擴充功能只讀取 music.youtube.com 的播放器資訊。設定後會停用第三方縮圖上傳。稍後可從「一般」重新開啟精靈。";
     }
     void Page(int index, string title, string guide, string action) {
+        if (step != index) Instructions.ScrollToTop();
         step = index;
         Steps.Value = index;
         Heading.Text = $"{index} / 4   {title}";
