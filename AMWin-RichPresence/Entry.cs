@@ -341,6 +341,12 @@ internal static class Entry {
 
     static bool TimelineTest() {
         var now = DateTime.UtcNow;
+        var previous = now.AddSeconds(-199);
+        foreach (var position in new[] { double.NaN, double.PositiveInfinity, -1, 90000, 200, 201 })
+            if (AppleMusicBrowser.SampleStart(now, previous, position, 200) != null) return false;
+        if (AppleMusicBrowser.SampleStart(now, previous, 198, 200) != previous ||
+            AppleMusicBrowser.SampleStart(now, previous, 30, 200) != now.AddSeconds(-30) ||
+            AppleMusicBrowser.SampleStart(now, now.AddSeconds(-200), 199, 200) != previous) return false;
         var web = new AppleMusicBrowser();
         if (web.ObservePlayback(now) || !web.ObservePlayback(now.AddSeconds(1))) return false;
         web.BreakTimeline();

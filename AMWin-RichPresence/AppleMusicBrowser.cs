@@ -209,6 +209,14 @@ internal sealed class AppleMusicBrowser {
         return result;
     }
 
+    internal static DateTime? SampleStart(DateTime now, DateTime? previous, double position, double length) {
+        if (!(position is >= 0 and <= 86400) || (length > 0 && position >= length)) return null;
+        var sample = now.AddSeconds(-position);
+        if (previous == null || Math.Abs((sample - previous.Value).TotalSeconds) > 2 ||
+            (length > 0 && (now - previous.Value).TotalSeconds >= length)) return sample;
+        return previous;
+    }
+
     internal async Task<AppleMusicInfo?> ReadAsync(bool artwork, string region) {
         Status = "idle";
         var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
@@ -235,11 +243,7 @@ internal sealed class AppleMusicBrowser {
             album = null;
             duration = 0;
         }
-        if (player.Selected && player.Position >= 0 && player.Position <= 86400) {
-            var sample = now.AddSeconds(-player.Position);
-            if (start == null || Math.Abs((sample-start.Value).TotalSeconds) > 2) start = sample;
-            duration = player.Duration;
-        }
+        if (player.Selected) duration = player.Duration;
         if (artwork && album == null) {
             album = await catalog.Read(track, now, () => Lookup(track.Title, track.Artist, track.Album, region));
             var current = await session.TryGetMediaPropertiesAsync();
@@ -254,6 +258,8 @@ internal sealed class AppleMusicBrowser {
             IsPaused = false, CoverArtUrl = artwork ? album?.Art : null, SongUrl = artwork ? album?.Link : null
         };
         var length = duration > 0 ? duration : album?.Duration ?? 0;
+        // An invalid foreground sample must not keep a previous seek or an ended track alive.
+        if (player.Selected) start = SampleStart(now, start, player.Position, length);
         if (start.HasValue && length is > 0 and <= 86400 && start.Value.AddSeconds(length) > DateTime.UtcNow) {
             song.PlaybackStart = start;
             song.PlaybackEnd = start.Value.AddSeconds(length);

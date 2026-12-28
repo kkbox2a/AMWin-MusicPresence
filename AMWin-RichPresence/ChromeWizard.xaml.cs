@@ -27,6 +27,7 @@ public partial class ChromeWizard : Window {
 
     public ChromeWizard() {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height;
         Location.Text = ChromeBridge.Folder;
         timer.Tick += (_, _) => Check();
         Closed += (_, _) => { closed = stopped = true; timer.Stop(); };
