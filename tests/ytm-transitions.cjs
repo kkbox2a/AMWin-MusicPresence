@@ -13,6 +13,27 @@ async function trial(mode){
  const step=async t=>{now=t;check();await new Promise(r=>setImmediate(r))};
  await new Promise(r=>setImmediate(r));
  assert.deepEqual(events[0],[0,'Same',a]);
+ if(mode==='ambiguous-url'){
+  location.href=home+'watch?v='+a+'&v='+b;
+  await step(1800);
+  assert.deepEqual(events.at(-1),[1800,'Same','']);
+  location.href=home+'watch?list=test&v='+b+'#player';
+  await step(3600);
+  assert.deepEqual(events.at(-1),[3600,'Same',b]);
+  return;
+ }
+ if(mode==='artist-gap'||mode==='album-gap'){
+  const field=mode==='artist-gap'?'artist':'album';
+  meta[field]='';
+  await step(900);
+  meta[field]='changed';
+  await step(1800);
+  assert.deepEqual(events.at(-1),[1800,'Same',''],mode);
+  location.href=home+'watch?v='+b;
+  await step(3600);
+  assert.deepEqual(events.at(-1),[3600,'Same',b]);
+  return;
+ }
  if(mode==='return'){
   meta.title='Same (Live)';document.title=meta.title+' | YouTube Music';
   await step(1000);
@@ -91,7 +112,7 @@ async function ordering(){
  assert.deepEqual(log,[['Same','']]);
 }
 (async()=>{
- for(const mode of ['return','variants','home','fresh','stale','reload','restore','resize']) await trial(mode);
+ for(const mode of ['return','variants','home','fresh','stale','reload','restore','resize','artist-gap','album-gap','ambiguous-url']) await trial(mode);
  await ordering();
  console.log('YouTube Music transitions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

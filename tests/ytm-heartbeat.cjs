@@ -37,6 +37,10 @@ const tick=()=>new Promise(r=>setImmediate(r));
  documentTitle=title;id='ABCDEFGHIJK';await new Promise(r=>setTimeout(r,1100));
  assert.equal(timeline.at(-1).id,id);
  console.log('late ID after live version PASS');
+ // Simulate a heartbeat while artist metadata is temporarily empty.
+ context.Date={now:()=>Date.now()+21000};
+ artist='';polls();await tick();
+ assert.equal(timeline.at(-1).id,id);
  artist='two';polls();await tick();
  assert.equal(timeline.at(-1).id,'','worker must reject the previous artist ID');
  id='ABCDEFGHIJ2';await new Promise(r=>setTimeout(r,1100));

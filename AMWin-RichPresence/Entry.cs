@@ -313,7 +313,7 @@ internal static class Entry {
             Pick("Live") is not { Duration: 182, Link: "https://music.apple.com/tw/album/song/500?i=101" } ||
             Pick("Studio") is not { Duration: 0, Link: "https://music.apple.com/tw/album/song/500?i=102" }) return false;
         string? Link(string path) {
-            var row = new { trackName = "Song", artistName = "Artist", trackId = 101,
+            var row = new { trackName = "Song", artistName = "Artist", trackId = 101, collectionId = 500,
                 trackViewUrl = "https://music.apple.com" + path };
             using var data = System.Text.Json.JsonDocument.Parse(
                 System.Text.Json.JsonSerializer.Serialize(new { results = new[] { row } }));
@@ -321,6 +321,7 @@ internal static class Entry {
         }
         if (Link("/tw/song/name/101?uo=4") != "https://music.apple.com/tw/song/name/101" ||
             Link("/album/500?i=101") != "https://music.apple.com/album/500?i=101" ||
+            Link("/tw/album/title/501?i=101") != null || Link("/album/501?i=101") != null ||
             Link("/tw/song/name/102") != null || Link("/tw/album/name/500?i=102") != null ||
             Link("/tw/song/name/") != null || Link("/tw/album/?i=101") != null ||
             Link("/album/500?i=0") != null || Link("/album/500?i=101&i=102") != null) return false;
@@ -369,6 +370,9 @@ internal static class Entry {
         !YouTubeMusic.Matches("Song", "Song - YouTube - Google Chrome") &&
         !YouTubeMusic.Matches("Song", "Other Song | YouTube Music") &&
         YouTubeMusic.VideoId("https://music.youtube.com/watch?v=0123456789A&list=test") == "0123456789A" &&
+        YouTubeMusic.VideoId("https://music.youtube.com/watch?list=test&v=0123456789A#player") == "0123456789A" &&
+        YouTubeMusic.VideoId("https://music.youtube.com/watch?v=0123456789A&v=0123456789B") == null &&
+        YouTubeMusic.VideoId("https://music.youtube.com/watch?v=0123456789A&%76=0123456789B") == null &&
         YouTubeMusic.VideoId("https://music.youtube.com.example/watch?v=0123456789A") == null &&
         CoverHost.Direct("https://tmpfiles.org.evil/abcd1234/cover.png","") == null &&
         CoverHost.Direct("https://tmpfiles.org/abcd1234/cover.png","https://tmpfiles.org/dl/1234567890.12345678/other/cover.png") == null &&

@@ -10,6 +10,14 @@
     } catch { return null; }
   }
   let confirmed, retired, suspended = false;
+  // Missing metadata during a transition must not erase the last known
+  // artist or album for this video, including IDs resolved by the worker.
+  function remember({song, artist, album}, id, loading=false) {
+    const previous = confirmed?.id === id && confirmed.song === song ? confirmed : undefined;
+    confirmed = {song, artist:artist || previous?.artist, album:album || previous?.album, id, loading};
+    retired = undefined;
+    return {title:song, id};
+  }
   function track() {
     const bar = document.querySelector('ytmusic-player-bar');
     const media = navigator.mediaSession?.metadata;
@@ -20,7 +28,7 @@
     const base = t => t.replace(/\s+[(（](?:合作演出[：:]|feat\.?\s|ft\.?\s|featuring\s)[^()（）]+[)）]$/i,'');
     if (!song || song.length > 512 || !(title === song || title.endsWith(' - ' + song) ||
         base(title) === song || title === base(song) || base(title).endsWith(' - ' + song))) return null;
-    const {artist, album} = media;
+    const artist = clean(media.artist), album = clean(media.album);
     // Artwork size changes and late metadata do not establish a new track.
     if (confirmed && (confirmed.song !== song ||
         (artist && confirmed.artist && artist !== confirmed.artist) ||
@@ -36,22 +44,17 @@
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
     for (const image of bar.querySelectorAll('img')) {
       const id = videoId(image.currentSrc);
-      if (id && id !== staleId && ids.has(id) && ids.size === 1) {
-        retired = undefined;
-        confirmed = {song, artist, album, id};
-        return {title:song, id};
-      }
+      if (id && id !== staleId && ids.has(id) && ids.size === 1) return remember({song, artist, album}, id);
     }
     // Album art on other Google image hosts may not contain a video ID.
     const watch = new URL(location.href);
-    const id = watch.searchParams.get('v');
+    const videos = watch.searchParams.getAll('v');
+    const id = videos.length === 1 ? videos[0] : null;
     if (id !== staleId && watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
         ids.size === 0 && clean(document.title) === title + ' | YouTube Music') {
-      retired = undefined;
-      confirmed = {song, artist, album, id};
-      return {title:song, id};
+      return remember({song, artist, album}, id);
     }
-    if (confirmed && !confirmed.loading && !id && ids.size === 0) return {title:song, id:confirmed.id};
+    if (confirmed && !confirmed.loading && !videos.length && ids.size === 0) return {title:song, id:confirmed.id};
     // A playing track can have album artwork but no trusted video URL.
     return {title:song, id:'', staleId};
   }
@@ -92,7 +95,7 @@
     if (last !== key) retries = 0;
     busy = true; last = key;
     const meta = navigator.mediaSession?.metadata;
-    const identity = {song:message.title, artist:meta?.artist, album:meta?.album};
+    const identity = {song:message.title, artist:clean(meta?.artist), album:clean(meta?.album)};
     const lookup = message.title && !message.id;
     function retryClear() {
       // A failed native clear can leave the previous track cached. Limit
@@ -104,8 +107,7 @@
       // Never use them as homepage evidence or send artist metadata to Chrome.
       if (lookup && !suspended && last === key && typeof ok?.resolvedId === 'string' &&
           /^[A-Za-z0-9_-]{11}$/.test(ok.resolvedId)) {
-        confirmed = {...identity, id:ok.resolvedId, loading:true};
-        retired = undefined;
+        remember(identity, ok.resolvedId, true);
         retries = 0;
       }
       if (ok === 'pending' && retries < 3) {

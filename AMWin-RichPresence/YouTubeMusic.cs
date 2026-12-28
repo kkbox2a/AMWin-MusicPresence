@@ -35,8 +35,17 @@ internal static class YouTubeMusic {
         Matches(title, caption) || (title.Contains('&') && Matches(title.Replace("&", ""), caption));
 
     internal static string? VideoId(string url) {
-        var result = Regex.Match(url, @"^(?:https://)?music\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})(?:&|$)");
-        return result.Success ? result.Groups[1].Value : null;
+        var match = Regex.Match(url, @"\A(?:https://)?music\.youtube\.com/watch\?([^#]*)");
+        if (!match.Success) return null;
+        string? video = null;
+        foreach (var item in match.Groups[1].Value.Split('&')) {
+            var pair = item.Split('=', 2);
+            if (Uri.UnescapeDataString(pair[0]) != "v") continue;
+            if (video != null || pair.Length != 2) return null;
+            video = Uri.UnescapeDataString(pair[1]);
+            if (!Regex.IsMatch(video, @"\A[A-Za-z0-9_-]{11}\z")) return null;
+        }
+        return video;
     }
 
     // A track change can briefly remove the media session or leave the old tab title.

@@ -162,6 +162,8 @@ internal sealed class AppleMusicBrowser {
         bool song = match.Groups[1].Value == "song";
         string track = match.Groups[2].Value;
         if (!song) {
+            if (row.TryGetProperty("collectionId", out var albumId) && albumId.ToString() != match.Groups[2].Value)
+                return null;
             var ids = uri.Query.TrimStart('?').Split('&').Where(p => p.StartsWith("i=", StringComparison.Ordinal)).ToArray();
             if (ids.Length != 1 || !Regex.IsMatch(ids[0], @"\Ai=[1-9][0-9]*\z")) return null;
             track = ids[0][2..];
