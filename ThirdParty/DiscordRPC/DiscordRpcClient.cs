@@ -330,8 +330,8 @@ namespace DiscordRPC
                             CurrentUser = rm.User;
                         }
 
-                        //Resend our presence and subscription
-                        SynchronizeState();
+                        // AMWin: RpcConnection already queued the latest activity on READY.
+                        if (HasRegisteredUriScheme) SubscribeToTypes(Subscription, false);
                     }
 
                     if (OnReady != null)

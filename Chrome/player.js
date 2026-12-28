@@ -94,6 +94,11 @@
     const meta = navigator.mediaSession?.metadata;
     const identity = {song:message.title, artist:meta?.artist, album:meta?.album};
     const lookup = message.title && !message.id;
+    function retryClear() {
+      // A failed native clear can leave the previous track cached. Limit
+      // retries while paused. The regular poll re-reads playback first.
+      due = retries < 3 ? Date.now() + [8000, 16000, 24000][retries++] : Infinity;
+    }
     chrome.runtime.sendMessage(lookup ? {...message, reportId:true} : message).then(ok => {
       // Remember worker-only IDs for exclusion on an artist/album change.
       // Never use them as homepage evidence or send artist metadata to Chrome.
@@ -109,9 +114,13 @@
         setTimeout(check, wait + 10);
         return;
       }
+      if (!message.title && ok !== true) return retryClear();
       if (ok === true) retries = 0;
       due = message.title ? Date.now() + (ok ? 20000 : 8000) : Infinity;
-    }, () => { due = Date.now() + 15000; }).finally(() => {
+    }, () => {
+      if (!message.title) return retryClear();
+      due = Date.now() + 15000;
+    }).finally(() => {
       busy = false;
       // Changes observed during a slow native acknowledgement are coalesced.
       // Re-read the current player, never replay a queued payload.

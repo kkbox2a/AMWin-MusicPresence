@@ -110,6 +110,7 @@ namespace DiscordRPC.RPC
 
 		private readonly object l_rtqueue = new object();   //Lock for the send queue
 		private readonly uint _maxRtQueueSize;
+		private PresenceCommand latestPresence;
 		private Queue<ICommand> _rtqueue;                   //The send queue
 
 		private readonly object l_rxqueue = new object();   //Lock for the receive queue
@@ -180,6 +181,7 @@ namespace DiscordRPC.RPC
 				}
 
 				//Enqueue the message
+				if (command is PresenceCommand presence) latestPresence = presence;
 				_rtqueue.Enqueue(command);
 			}
 		}
@@ -403,7 +405,7 @@ namespace DiscordRPC.RPC
 								#endregion
 							}
 
-							if (!aborting && namedPipe.IsConnected)
+							if (!aborting && !shutdown && namedPipe.IsConnected)
 							{
 								//Process the entire command queue we have left
 								ProcessCommandQueue();
@@ -415,6 +417,21 @@ namespace DiscordRPC.RPC
 							#endregion
 						}
 						#endregion
+
+						// AMWin: the read loop exits on shutdown, so its normal queue
+						// cannot deliver the farewell. Finish on the same writer thread
+						// while the pipe is still open, without racing an in-flight send.
+						if (shutdown && !aborting && namedPipe.IsConnected && State == RpcState.Connected)
+						{
+							if (CLEAR_ON_SHUTDOWN)
+							{
+								var clear = new PresenceCommand { PID = processID, Presence = null };
+								var farewell = new PipeFrame();
+								farewell.SetObject(Opcode.Frame, clear.PreparePayload(GetNextNonce()));
+								if (!namedPipe.WriteFrame(farewell)) Logger.Warning("Failed to clear activity on shutdown.");
+							}
+							SendHandwave();
+						}
 
 						Logger.Trace("Left main read loop for some reason. Aborting: {0}, Shutting Down: {1}", aborting, shutdown);
 					}
@@ -497,6 +514,21 @@ namespace DiscordRPC.RPC
 				if (response.Command == Command.Dispatch && response.Event.HasValue && response.Event.Value == ServerEvent.Ready)
 				{
 					Logger.Info("Connection established with the RPC");
+					// AMWin: only the latest requested activity (including a clear)
+					// belongs on a new connection. This runs on the sole writer
+					// before draining the queue. Preserve unrelated commands in order.
+					lock (l_rtqueue)
+					{
+						if (!shutdown && !aborting && latestPresence != null)
+						{
+							for (int n = _rtqueue.Count; n > 0; n--)
+							{
+								var pending = _rtqueue.Dequeue();
+								if (!(pending is PresenceCommand)) _rtqueue.Enqueue(pending);
+							}
+							_rtqueue.Enqueue(latestPresence);
+						}
+					}
 					SetConnectionState(RpcState.Connected);
 					delay.Reset();
 
@@ -809,14 +841,6 @@ namespace DiscordRPC.RPC
 			//Enable the flag
 			Logger.Trace("Initiated shutdown procedure");
 			shutdown = true;
-
-			//Clear the commands and enqueue the close
-			lock (l_rtqueue)
-			{
-				_rtqueue.Clear();
-				if (CLEAR_ON_SHUTDOWN) _rtqueue.Enqueue(new PresenceCommand() { PID = processID, Presence = null });
-				_rtqueue.Enqueue(new CloseCommand());
-			}
 
 			//Trigger the event
 			queueUpdatedEvent.Set();
