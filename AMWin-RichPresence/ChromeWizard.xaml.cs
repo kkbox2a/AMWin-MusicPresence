@@ -144,6 +144,21 @@ public partial class ChromeWizard : Window {
             Check();
         }
     }
+    // Diagnostics exercise the actual waiting page and DispatcherTimer.
+    // No install, registration, browser launch or version message is performed.
+    internal async Task<bool> TestWaiting() {
+        if (Application.Current is not App { Diagnostic: true }) return false;
+        baseline = ChromeBridge.Connections;
+        step = 2;
+        Continue(Next, new RoutedEventArgs());
+        timer.Start();
+        try {
+            await Task.Delay(31500);
+            return step == 3 && delayed && Feedback.Text.Contains("尚未收到回報") &&
+                Next.IsEnabled && timer.IsEnabled && ChromeBridge.Connections == baseline;
+        } finally { timer.Stop(); }
+    }
+
     void Check() {
         if (ChromeBridge.ConnectedSince(baseline)) {
             timer.Stop();

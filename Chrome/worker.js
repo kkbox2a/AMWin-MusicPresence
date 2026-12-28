@@ -66,6 +66,7 @@ chrome.runtime.onMessage.addListener((m,s,reply) => {
     if (documents.get(source) !== task) return false;
     task.sending = notify({source,title:m.title,id});
     const accepted = await task.sending;
+    if (accepted && id && !m.id && m.reportId === true) return {resolvedId:id};
     return accepted && m.title && !id ? 'pending' : accepted;
   }).then(reply, () => reply(false)).finally(() => {
     if (documents.get(source) === task) documents.delete(source);

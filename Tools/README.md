@@ -27,4 +27,8 @@ if ($LASTEXITCODE -eq 0) { .\Tools\OutputTest.exe }
 ```sh
 node tests/ytm-player.cjs
 node tests/ytm-transitions.cjs
+node tests/ytm-async.cjs
+node tests/ytm-heartbeat.cjs
 ```
+
+心跳測試約需 30 秒。以候選版執行 `--wizard-wait-test` 會在獨立診斷程序等待 31.5 秒，檢查未收到回報時精靈是否仍提示重試。此模式不執行安裝、註冊或播放。

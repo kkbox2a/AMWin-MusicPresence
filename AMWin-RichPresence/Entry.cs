@@ -24,6 +24,20 @@ internal static class Entry {
                 }));
                 return test.Run();
             }
+            if (args[0] == "--wizard-wait-test") {
+                var app = new App(true);
+                app.InitializeComponent();
+                app.Dispatcher.BeginInvoke(new Action(async () => {
+                    int result = 13;
+                    try {
+                        var wizard = new ChromeWizard();
+                        result = await wizard.TestWaiting() ? 0 : 19;
+                        wizard.Close();
+                    } catch (Exception) { result = 13; }
+                    app.Shutdown(result);
+                }));
+                return app.Run();
+            }
             if (args[0] == "--ui-test") {
                 System.Globalization.CultureInfo.CurrentUICulture = new("zh-TW");
                 if (Properties.Localisation.Taskbar_Exit_Title != "結束") return 15;
@@ -276,7 +290,49 @@ internal static class Entry {
         return true;
     }
 
-    static bool Checks() => GapTest() && SnapshotTest().GetAwaiter().GetResult() && MidnightTest() && AssetMergeTest() && RollbackTest() && RegressionChecks() &&
+    static async Task<bool> CatalogTest() {
+        object Row(string album, int id, object duration) => new {
+            trackName = "Song", artistName = "Artist", collectionName = album, trackTimeMillis = duration,
+            trackViewUrl = "https://music.apple.com/tw/album/song/500?uo=4&i=" + id,
+            artworkUrl100 = "https://is1-ssl.mzstatic.com/image/thumb/" + id + "/100x100bb.jpg"
+        };
+        var live = Row("Live", 101, 182000);
+        var studio = Row("Studio", 102, "");
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new {
+            results = new[] { live, studio }
+        }));
+        AppleMusicBrowser.Album? Pick(string album) => AppleMusicBrowser.SelectAlbum(json, "Song", "Artist", album);
+        if (Pick("") != null || Pick("Missing") != null ||
+            Pick("Live") is not { Duration: 182, Link: "https://music.apple.com/tw/album/song/500?i=101" } ||
+            Pick("Studio") is not { Duration: 0, Link: "https://music.apple.com/tw/album/song/500?i=102" }) return false;
+        var pending = new TaskCompletionSource<AppleMusicBrowser.Album?>();
+        var catalog = new AppleMusicBrowser.CatalogRequest();
+        var a = ("Song", "Artist", "Live", "tw");
+        var b = ("Song", "Artist", "Studio", "tw");
+        var now = DateTime.UtcNow;
+        var first = catalog.Read(a, now, () => pending.Task);
+        if (await Task.WhenAny(first, Task.Delay(2000)) != first || await first != null) return false;
+        if (await catalog.Read(b, now, () => throw new Exception()) != null) return false;
+        pending.SetResult(Pick("Live"));
+        return await catalog.Read(b, now.AddSeconds(6), () => Task.FromResult(Pick("Studio"))) == Pick("Studio");
+    }
+
+    static bool TimelineTest() {
+        var now = DateTime.UtcNow;
+        var song = new AppleMusicInfo("test", "", "", "");
+        var one = TimeSpan.FromSeconds(1);
+        YouTubeMusic.ApplyTimeline(song, now, TimeSpan.Zero, TimeSpan.MaxValue, now);
+        YouTubeMusic.ApplyTimeline(song, DateTime.MinValue, one, one + one, now);
+        YouTubeMusic.ApplyTimeline(song, now, -one, one, now);
+        YouTubeMusic.ApplyTimeline(song, now, one, one, now);
+        YouTubeMusic.ApplyTimeline(song, now, TimeSpan.Zero, TimeSpan.Zero, now);
+        YouTubeMusic.ApplyTimeline(song, now - one, TimeSpan.Zero, one, now);
+        if (song.PlaybackStart != null || song.PlaybackEnd != null) return false;
+        YouTubeMusic.ApplyTimeline(song, now, one, one + one, now);
+        return song.PlaybackStart == now - one && song.PlaybackEnd == now + one;
+    }
+
+    static bool Checks() => TimelineTest() && CatalogTest().GetAwaiter().GetResult() && GapTest() && SnapshotTest().GetAwaiter().GetResult() && MidnightTest() && AssetMergeTest() && RollbackTest() && RegressionChecks() &&
         Properties.Settings.Default.Properties["RPDisplayChoice"].DefaultValue.ToString() == "2" &&
         CheckBalanced() &&
         YouTubeMusic.IsPlayerApp("Chrome._crx_cinhimbnkkghhklpknlkffjgod") &&

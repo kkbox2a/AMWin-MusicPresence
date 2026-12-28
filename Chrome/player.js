@@ -55,7 +55,7 @@
     // A playing track can have album artwork but no trusted video URL.
     return {title:song, id:'', staleId};
   }
-  let bar, last = '', due = 0, busy = false, wake, retries = 0;
+  let bar, last = '', due = 0, busy = false, dirty = false, wake, retries = 0;
   const observer = new MutationObserver(check);
   function check() {
     if (suspended) return;
@@ -66,23 +66,43 @@
       if (node) observer.observe(node, {subtree:true, childList:true, characterData:true,
         attributes:true, attributeFilter:['title','src','srcset']});
     }
-    if (busy) return;
+    if (busy) { dirty = true; return; }
     const song = track();
     const message = song || {title:'', id:''};
     const key = JSON.stringify(message);
+    if (song && wake !== undefined) {
+      clearTimeout(wake);
+      wake = undefined;
+    }
     if (!last && !song) return;
     if (key === last && Date.now() < due) return;
-    clearTimeout(wake);
     // Coalesce transient mismatches while title, player image and media session change.
     if (!song && last && key !== last) {
-      wake = setTimeout(() => { if (!busy && !track()) send(message, key); }, 1200);
+      // Mutations while paused must not keep postponing the first deadline.
+      if (wake === undefined) wake = setTimeout(() => {
+        wake = undefined;
+        if (suspended) return;
+        if (track()) check();
+        else send(message, key);
+      }, 1200);
     } else send(message, key);
   }
   function send(message, key) {
     if (suspended || !chrome.runtime?.id || busy) return;
     if (last !== key) retries = 0;
     busy = true; last = key;
-    chrome.runtime.sendMessage(message).then(ok => {
+    const meta = navigator.mediaSession?.metadata;
+    const identity = {song:message.title, artist:meta?.artist, album:meta?.album};
+    const lookup = message.title && !message.id;
+    chrome.runtime.sendMessage(lookup ? {...message, reportId:true} : message).then(ok => {
+      // Remember worker-only IDs for exclusion on an artist/album change.
+      // Never use them as homepage evidence or send artist metadata to Chrome.
+      if (lookup && !suspended && last === key && typeof ok?.resolvedId === 'string' &&
+          /^[A-Za-z0-9_-]{11}$/.test(ok.resolvedId)) {
+        confirmed = {...identity, id:ok.resolvedId, loading:true};
+        retired = undefined;
+        retries = 0;
+      }
       if (ok === 'pending' && retries < 3) {
         const wait = [800, 1600, 3200][retries++];
         due = Date.now() + wait;
@@ -91,7 +111,12 @@
       }
       if (ok === true) retries = 0;
       due = message.title ? Date.now() + (ok ? 20000 : 8000) : Infinity;
-    }, () => { due = Date.now() + 15000; }).finally(() => { busy = false; });
+    }, () => { due = Date.now() + 15000; }).finally(() => {
+      busy = false;
+      // Changes observed during a slow native acknowledgement are coalesced.
+      // Re-read the current player, never replay a queued payload.
+      if (dirty) { dirty = false; check(); }
+    });
   }
   // Active playback already reports the worker version with every heartbeat.
   // Paused tabs can pick up an update without sending any song metadata.
@@ -107,7 +132,9 @@
   document.addEventListener('loadstart', e => { if (e.target?.tagName === 'VIDEO' && confirmed) confirmed.loading = true; }, true);
   window.addEventListener('pagehide', () => {
     suspended = true;
+    dirty = false;
     clearTimeout(wake);
+    wake = undefined;
     confirmed = retired = undefined;
     if (chrome.runtime?.id && last) chrome.runtime.sendMessage({title:'',id:''}).catch(() => {});
     last = '';

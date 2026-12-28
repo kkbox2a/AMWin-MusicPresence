@@ -23,9 +23,40 @@ internal sealed class AppleMusicBrowser {
     private static extern bool IsIconic(IntPtr hwnd);
 
     private record Player(string Key, double Position, double Duration, bool Selected, bool Minimized = false);
-    private record Album(string? Art, string? Link, double Duration, string Name);
+    internal record Album(string? Art, string? Link, double Duration, string Name);
     private (string Title, string Artist, string Album, string Region) track;
-    private DateTime retry, lastSeen;
+    private DateTime lastSeen;
+    private readonly CatalogRequest catalog = new();
+    // One pending request across tracks. A slow catalog must not stall a
+    // presence transition or attach a late result to a different edition.
+    internal sealed class CatalogRequest {
+        private Task<Album?>? pending;
+        private (string, string, string, string) key;
+        private DateTime retry;
+        internal async Task<Album?> Read((string, string, string, string) identity, DateTime now,
+            Func<Task<Album?>> lookup) {
+            if (pending != null && key != identity) {
+                if (!pending.IsCompleted) return null;
+                _ = pending.Exception;
+                pending = null;
+            }
+            if (pending == null) {
+                if (now < retry) return null;
+                retry = now.AddSeconds(5);
+                key = identity;
+                pending = lookup();
+                await Task.WhenAny(pending, Task.Delay(350));
+            }
+            if (!pending.IsCompleted) return null;
+            var finished = pending;
+            pending = null;
+            try { return await finished ?? new Album(null, null, 0, ""); }
+            catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException) {
+                retry = now.AddMinutes(1);
+                return null;
+            }
+        }
+    }
     private DateTime? start;
     private double duration;
     private Album? album;
@@ -117,17 +148,40 @@ internal sealed class AppleMusicBrowser {
         var term = Uri.EscapeDataString(artist + " " + title);
         var url = $"https://itunes.apple.com/search?media=music&entity=song&country={region}&limit=10&term={term}";
         using var json = JsonDocument.Parse(await http.GetStringAsync(url));
-        foreach (var row in json.RootElement.GetProperty("results").EnumerateArray()) {
+        return SelectAlbum(json, title, artist, collection);
+    }
+
+    // An album link needs the track's i parameter even when it is not first.
+    // Discard tracking parameters without truncating the path or the song ID.
+    private static string? SongLink(string link) {
+        if (!Origin(link) || !Uri.TryCreate(link, UriKind.Absolute, out var uri)) return null;
+        string path = uri.GetLeftPart(UriPartial.Path);
+        if (Regex.IsMatch(uri.AbsolutePath, @"\A/(?:[a-zA-Z]{2}/)?song/")) return path;
+        if (!Regex.IsMatch(uri.AbsolutePath, @"\A/(?:[a-zA-Z]{2}/)?album/")) return null;
+        var ids = uri.Query.TrimStart('?').Split('&').Where(p => p.StartsWith("i=", StringComparison.Ordinal)).ToArray();
+        return ids.Length == 1 && Regex.IsMatch(ids[0], @"\Ai=[0-9]+\z") ? path + "?" + ids[0] : null;
+    }
+
+    internal static Album? SelectAlbum(JsonDocument json, string title, string artist, string collection) {
+        if (json.RootElement.ValueKind != JsonValueKind.Object ||
+            !json.RootElement.TryGetProperty("results", out var rows) || rows.ValueKind != JsonValueKind.Array) return null;
+        Album? result = null;
+        foreach (var row in rows.EnumerateArray()) {
+            if (row.ValueKind != JsonValueKind.Object) continue;
             if (!Clean(Field(row, "trackName")).Equals(Clean(title), StringComparison.OrdinalIgnoreCase) ||
                 !Clean(Field(row, "artistName")).Equals(Clean(artist), StringComparison.OrdinalIgnoreCase) ||
                 (collection.Length > 0 && !Clean(Field(row,"collectionName")).Equals(Clean(collection), StringComparison.OrdinalIgnoreCase))) continue;
             string art = Field(row, "artworkUrl100");
             string link = Field(row, "trackViewUrl");
-            double seconds = row.TryGetProperty("trackTimeMillis", out var time) && time.TryGetDouble(out var ms) ? ms/1000 : 0;
-            return new(Artwork(art) ? art.Replace("100x100bb.jpg","600x600bb.jpg") : null,
-                Origin(link) ? link.Split('&')[0] : null, seconds, Field(row, "collectionName"));
+            double seconds = row.TryGetProperty("trackTimeMillis", out var time) && time.ValueKind == JsonValueKind.Number &&
+                time.TryGetDouble(out var ms) && ms is > 0 and <= 86400000 ? ms/1000 : 0;
+            var candidate = new Album(Artwork(art) ? art.Replace("100x100bb.jpg","600x600bb.jpg") : null,
+                SongLink(link), seconds, Field(row, "collectionName"));
+            // Different editions may have identical titles and artists.
+            if (result != null && result != candidate) return null;
+            result = candidate;
         }
-        return null;
+        return result;
     }
 
     internal async Task<AppleMusicInfo?> ReadAsync(bool artwork, string region) {
@@ -161,16 +215,10 @@ internal sealed class AppleMusicBrowser {
             if (start == null || Math.Abs((sample-start.Value).TotalSeconds) > 2) start = sample;
             duration = player.Duration;
         }
-        if (artwork && album == null && now >= retry) {
-            retry = now.AddSeconds(5);
-            try {
-                album = await Lookup(track.Title, track.Artist, track.Album, region);
-                if (album == null) album = new(null, null, 0, "");
-            } catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException) {
-                retry = now.AddMinutes(1);
-            }
+        if (artwork && album == null) {
+            album = await catalog.Read(track, now, () => Lookup(track.Title, track.Artist, track.Album, region));
             var current = await session.TryGetMediaPropertiesAsync();
-            if (current?.Title != track.Title || current.Artist != track.Artist ||
+            if (current?.Title != track.Title || current.Artist != track.Artist || (current.AlbumTitle ?? "") != track.Album ||
                 session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                 return null;
         }

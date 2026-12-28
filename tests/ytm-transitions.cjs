@@ -69,7 +69,7 @@ async function trial(mode){
 {
 const code=fs.readFileSync(require.resolve('../Chrome/worker.js'),'utf8');
 let handler,finish,log;
-const runtime={id:'qa',getManifest:()=>({version:'1.1.7'}),onStartup:{addListener(){}},onInstalled:{addListener(){}},
+const runtime={id:'qa',getManifest:()=>({version:'1.1.8'}),onStartup:{addListener(){}},onInstalled:{addListener(){}},
  onMessage:{addListener(fn){handler=fn}},async sendNativeMessage(host,m){log.push([m.title,m.id]);return true}};
 vm.runInNewContext(code,{chrome:{runtime,scripting:{executeScript(){return new Promise(r=>{finish=()=>r([{documentId:'doc',frameId:0,result:'ABCDEFGHIJK'}])})}}}});
 const sender={id:'qa',origin:'https://music.youtube.com',frameId:0,tab:{id:3},documentId:'doc'};

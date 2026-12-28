@@ -231,6 +231,19 @@ internal static class YouTubeMusic {
         Verified = false;
     }
 
+    // A missing or sentinel time must not discard the whole presence.
+    internal static void ApplyTimeline(AppleMusicInfo song, DateTime updated, TimeSpan position,
+        TimeSpan duration, DateTime now) {
+        if (position < TimeSpan.Zero || duration <= position || updated > now ||
+            position.Ticks > updated.Ticks) return;
+        var start = updated - position;
+        if (duration.Ticks > DateTime.MaxValue.Ticks - start.Ticks) return;
+        var end = start + duration;
+        if (end <= now) return;
+        song.PlaybackStart = start;
+        song.PlaybackEnd = end;
+    }
+
     internal static Task<AppleMusicInfo?> ReadAsync() => ReadAsync(null);
     internal static async Task<AppleMusicInfo?> ReadAsync(Func<bool>? allowed) {
         Source = CoverStatus = "idle";
@@ -316,7 +329,7 @@ internal static class YouTubeMusic {
                 }
                 if (song.CoverArtUrl != null) {
                     var current = await session.TryGetMediaPropertiesAsync();
-                    if (current?.Title != media.Title || current.Artist != media.Artist ||
+                    if (current?.Title != media.Title || current.Artist != media.Artist || current.AlbumTitle != media.AlbumTitle ||
                         session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                         return null;
                     if (!MayUpload()) return null;
@@ -324,13 +337,8 @@ internal static class YouTubeMusic {
             }
         }
         var timeline = session.GetTimelineProperties();
-        if (timeline != null && timeline.EndTime > timeline.Position && timeline.Position >= TimeSpan.Zero) {
-            var start = timeline.LastUpdatedTime.UtcDateTime - timeline.Position;
-            if (start <= DateTime.UtcNow && start + timeline.EndTime > DateTime.UtcNow) {
-                song.PlaybackStart = start;
-                song.PlaybackEnd = start + timeline.EndTime;
-            }
-        }
+        if (timeline != null) ApplyTimeline(song, timeline.LastUpdatedTime.UtcDateTime,
+            timeline.Position, timeline.EndTime, DateTime.UtcNow);
         if (Properties.Settings.Default.StrictYouTube != strict ||
             session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
             return null;

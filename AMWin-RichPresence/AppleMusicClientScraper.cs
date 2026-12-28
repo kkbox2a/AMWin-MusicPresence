@@ -260,7 +260,8 @@ namespace AMWin_RichPresence {
             // only clear out the current song if song is new
             if (currentSong != newSong) {
                 // keep the same album art if it's another song in the same album
-                if (newSong.SongAlbum == currentSong?.SongAlbum && newSong.SongArtist == currentSong?.SongArtist) {
+                if (!string.IsNullOrWhiteSpace(newSong.SongAlbum) && !string.IsNullOrWhiteSpace(newSong.SongArtist) &&
+                    newSong.SongAlbum == currentSong?.SongAlbum && newSong.SongArtist == currentSong?.SongArtist) {
                     newSong.CoverArtUrl = currentSong.CoverArtUrl;
                 }
                 currentSong = newSong;
