@@ -4,17 +4,17 @@ using System.Windows;
 namespace AMWin_RichPresence {
     public partial class Taskbar {
 
-        private SettingsWindow? settingsWindow;
-
-        private void ShowWindow() {
-            try {
-                settingsWindow!.Show();
-                settingsWindow!.Focus();
-            } catch (Exception e) when (e is NullReferenceException || e is InvalidOperationException) {
-                settingsWindow = new SettingsWindow();
-                settingsWindow.Show();
-                settingsWindow.Focus();
+        internal static void ShowWindow() {
+            var app = Application.Current;
+            if (app == null || app.Dispatcher.HasShutdownStarted) return;
+            foreach (Window window in app.Windows) {
+                if (window is not SettingsWindow settings) continue;
+                if (!settings.IsVisible) settings.Show();
+                if (settings.WindowState == WindowState.Minimized) settings.WindowState = WindowState.Normal;
+                settings.Activate();
+                return;
             }
+            new SettingsWindow().Show();
         }
 
         internal void TaskbarIcon_DoubleClick(object sender, RoutedEventArgs e) {

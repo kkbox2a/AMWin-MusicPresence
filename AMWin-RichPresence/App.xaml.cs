@@ -19,6 +19,7 @@ namespace AMWin_RichPresence {
         private static readonly CultureInfo InitialUICulture = CultureInfo.CurrentUICulture;
         private const string OpenSettingsWindowArg = "--open-settings-window";
 
+        private RegisteredWaitHandle? settingsWait;
         private TaskbarIcon? taskbarIcon;
         private AppleMusicClientScraper amScraper;
         private AppleMusicDiscordClient discordClient;
@@ -57,7 +58,7 @@ namespace AMWin_RichPresence {
             if (!string.IsNullOrWhiteSpace(exePath)) {
                 Process.Start(new ProcessStartInfo {
                     FileName = exePath,
-                    Arguments = openSettingsWindow ? OpenSettingsWindowArg : "",
+                    Arguments = Entry.RestartArg + (openSettingsWindow ? " " + OpenSettingsWindowArg : ""),
                     UseShellExecute = true
                 });
             }
@@ -193,17 +194,19 @@ namespace AMWin_RichPresence {
                     try { Prefs.Default.Save(); } catch (Exception ex) { logger?.Log(ex.GetType().Name); }
                 }));
             }
-            if (e.Args.Contains(OpenSettingsWindowArg, StringComparer.OrdinalIgnoreCase)) {
-                Current.Dispatcher.BeginInvoke(new Action(() => {
-                    var settingsWindow = new SettingsWindow();
-                    settingsWindow.Show();
-                    settingsWindow.Focus();
-                }));
+            if (Entry.SettingsRequested is { } signal) {
+                settingsWait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => {
+                    if (!Dispatcher.HasShutdownStarted)
+                        Dispatcher.BeginInvoke(new Action(Taskbar.ShowWindow));
+                }, null, Timeout.Infinite, false);
             }
+            if (e.Args.Contains(OpenSettingsWindowArg, StringComparer.OrdinalIgnoreCase))
+                Dispatcher.BeginInvoke(new Action(Taskbar.ShowWindow));
         }
 
         private void Application_Exit(object sender, ExitEventArgs e) {
             if (Diagnostic) return;
+            settingsWait?.Unregister(null);
             taskbarIcon?.Dispose();
             lock (gate) { closed = true; discordClient.Disable(); youtube.Disable(); }
             logger?.Log("Application finished");

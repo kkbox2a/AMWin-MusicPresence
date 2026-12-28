@@ -27,8 +27,22 @@ internal static partial class ChromeBridge {
         return Version.Parse(doc.RootElement.GetProperty("version").GetString()!);
     }
     internal static readonly Version Bundled = ReadVersion(Resource("manifest.json"));
-    internal static string Status => $"Chrome 回報 {report}　內建 {Bundled}　" +
-        (!Enabled ? "未設定" : !Properties.Settings.Default.SyncChrome ? "自動更新已關閉" : state);
+    internal static string Status {
+        get {
+            var current = report;
+            var detail = !Enabled ? "未設定" : !Properties.Settings.Default.SyncChrome
+                ? "自動更新已關閉" : DisplayState(current, state);
+            return $"Chrome 回報 {current}　內建 {Bundled}　{detail}";
+        }
+    }
+
+    // A different Chrome profile may report during the reload cooldown.
+    // Only the latest report can justify showing a synchronized status.
+    static string DisplayState(string current, string status) {
+        if (status != "已同步" || current == Bundled.ToString()) return status;
+        if (!Version.TryParse(current, out var version)) return "等待同版回報";
+        return version > Bundled ? "擴充功能較新" : "擴充功能較舊，等待重新載入";
+    }
 
     static bool Matches(string dir) => Files.All(name => {
         var path = Path.Combine(dir, name);
@@ -130,6 +144,11 @@ internal static partial class ChromeBridge {
     }
 
     static bool DeploymentTest() {
+        if (DisplayState("1.0.1", "已同步") == "已同步" ||
+            DisplayState("舊版", "已同步") == "已同步" ||
+            DisplayState("99.0.0", "已同步") == "已同步" ||
+            DisplayState(Bundled.ToString(), "已同步") != "已同步" ||
+            DisplayState("1.0.1", "檔案不符") != "檔案不符") return false;
         var baseline = Connections;
         if (Respond("{\"check\":true,\"version\":\"0.0.1\"}"u8.ToArray()) != 1 || Connections != baseline) return false;
         if (Respond(JsonSerializer.SerializeToUtf8Bytes(new { check = true, version = Bundled.ToString() })) != 1 ||

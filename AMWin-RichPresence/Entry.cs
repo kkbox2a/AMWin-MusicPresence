@@ -1,15 +1,22 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AMWin_RichPresence;
 
 internal static class Entry {
+    internal const string RestartArg = "--restart-after-exit";
+    internal static EventWaitHandle? SettingsRequested { get; private set; }
+
     [STAThread]
     public static int Main(string[] args) {
-        if (args.Length == 0 || args[0] == "--open-settings-window") {
-            App.Main();
-            return 0;
+        if (args.Length == 0 || args[0] == "--open-settings-window" || args[0] == RestartArg) {
+            return DesktopInstance.Run("AMWin.MusicPresence", Array.IndexOf(args, RestartArg) >= 0, signal => {
+                SettingsRequested = signal;
+                try { App.Main(); }
+                finally { SettingsRequested = null; }
+            });
         }
         // Diagnostics never initialise Discord. Only --art-probe with explicit opt-in can send artwork.
         try {

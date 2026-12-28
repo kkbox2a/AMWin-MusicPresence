@@ -79,7 +79,7 @@ internal static class Updates {
             }
             if (!active()) throw new OperationCanceledException();
             ReplaceVerified(exe, stage, signature, () => {
-                if (Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }) == null)
+                if (Process.Start(new ProcessStartInfo(exe, Entry.RestartArg) { UseShellExecute = false }) == null)
                     throw new InvalidOperationException();
             });
         } finally { File.Delete(stage); }
