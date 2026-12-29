@@ -13,7 +13,7 @@ namespace AMWin_RichPresence;
 
 internal static class Updates {
     const string FileName = "AMWin-MusicPresence.exe";
-    static readonly HttpClient Http = new() {
+    static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) {
         Timeout = TimeSpan.FromMinutes(4), MaxResponseContentBufferSize = 160 * 1024 * 1024
     };
     static Updates() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("AMWin-MusicPresence/1.11");
@@ -22,17 +22,54 @@ internal static class Updates {
         Regex.IsMatch(tag, @"\Av[0-9]+\.[0-9]+\.[0-9]+\z") &&
         Version.TryParse(tag[1..] + ".0", out var v) ? v : null;
 
+    internal static bool IsUpgrade(string tag, Version local) =>
+        Parse(tag) is Version next && next >= new Version(1, 12, 0, 0) && next > local;
+
+    static async Task<byte[]> Download(string url, int limit) {
+        using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(4));
+        for (int n = 0; n < 4; n++) {
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308) {
+                var target = response.Headers.Location;
+                if (target == null || !target.IsAbsoluteUri || target.Scheme != "https" ||
+                    !target.IsDefaultPort || target.UserInfo.Length != 0 ||
+                    target.IdnHost is not ("release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
+                    throw new HttpRequestException("Unexpected asset redirect");
+                url = target.AbsoluteUri;
+                continue;
+            }
+            if (response.StatusCode != System.Net.HttpStatusCode.OK || response.Content.Headers.ContentLength > limit)
+                throw new HttpRequestException("Invalid release response");
+            await response.Content.LoadIntoBufferAsync(limit, timeout.Token);
+            return await response.Content.ReadAsByteArrayAsync(timeout.Token);
+        }
+        throw new HttpRequestException("Too many redirects");
+    }
+
     internal static async Task<string?> Next() {
         var local = Version.Parse(Constants.ProgramVersionBase[1..]);
         using var doc = JsonDocument.Parse(await Http.GetStringAsync(Constants.GithubReleasesApiUrl));
         return doc.RootElement.EnumerateArray()
             .Where(r => !r.GetProperty("draft").GetBoolean())
             .Select(r => r.GetProperty("tag_name").GetString() ?? "")
-            .Where(t => Parse(t) > local).OrderByDescending(Parse).FirstOrDefault();
+            .Where(t => IsUpgrade(t, local)).OrderByDescending(Parse).FirstOrDefault();
     }
 
-    internal static bool Verify(string tag, Stream file, byte[] signature) {
-        using var reader = new StreamReader(typeof(Updates).Assembly.GetManifestResourceStream("ReleaseKey")!);
+    #if OTA_BRIDGE
+    const string SelfKey = "ReleaseKey";
+#else
+    const string SelfKey = "UpdateKey";
+#endif
+    internal static bool Verify(string tag, Stream file, byte[] signature) =>
+        VerifyWith(SelfKey, tag, file, signature);
+
+    internal static bool VerifyUpgrade(string tag, Stream file, byte[] signature) =>
+        IsUpgrade(tag, Version.Parse(Constants.ProgramVersionBase[1..])) &&
+        VerifyWith("UpdateKey", tag, file, signature);
+
+    static bool VerifyWith(string resource, string tag, Stream file, byte[] signature) {
+        if (signature.Length != 384 || Parse(tag) == null) return false;
+        using var reader = new StreamReader(typeof(Updates).Assembly.GetManifestResourceStream(resource)!);
         using var key = RSA.Create();
         key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(reader.ReadToEnd()), out _);
         var payload = tag + "\n" + Convert.ToHexString(SHA256.HashData(file));
@@ -48,7 +85,7 @@ internal static class Updates {
         if (File.Exists(sig) && new FileInfo(sig).Length == 384 &&
             Verify(tag, input, File.ReadAllBytes(sig))) return;
         input.Position = 0;
-        var data = await Http.GetByteArrayAsync($"{Constants.GithubReleasesUrl}/download/{tag}/{FileName}.sig");
+        var data = await Download($"{Constants.SelfReleasesUrl}/download/{tag}/{FileName}.sig", 384);
         if (!Verify(tag, input, data)) throw new CryptographicException();
         try { SaveSignature(sig, data); } catch (IOException) {} catch (UnauthorizedAccessException) {}
     }
@@ -63,17 +100,17 @@ internal static class Updates {
 
     internal static async Task Install(string tag, Func<bool> active) {
         string exe = Environment.ProcessPath!;
-        if (Path.GetFileName(exe) != FileName || !(Parse(tag) > Version.Parse(Constants.ProgramVersionBase[1..])))
+        if (Path.GetFileName(exe) != FileName || !IsUpgrade(tag, Version.Parse(Constants.ProgramVersionBase[1..])))
             throw new InvalidOperationException();
         var url = $"{Constants.GithubReleasesUrl}/download/{tag}/{FileName}";
-        var signature = await Http.GetByteArrayAsync(url + ".sig");
-        var data = await Http.GetByteArrayAsync(url);
+        var signature = await Download(url + ".sig", 384);
+        var data = await Download(url, 160 * 1024 * 1024);
         string stage = exe + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try {
             using (var output = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await output.WriteAsync(data);
             using (var input = File.OpenRead(stage)) {
-                if (!Verify(tag, input, signature) ||
+                if (!VerifyUpgrade(tag, input, signature) ||
                     !Equals(Version.Parse(FileVersionInfo.GetVersionInfo(stage).FileVersion!), Parse(tag)))
                     throw new CryptographicException();
             }

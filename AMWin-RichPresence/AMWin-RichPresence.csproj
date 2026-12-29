@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <StartupObject>AMWin_RichPresence.Entry</StartupObject>
@@ -10,8 +10,10 @@
     <ApplicationIcon>Resources\AMWinRP.ico</ApplicationIcon>
     <AssemblyVersion>1.0</AssemblyVersion>
     <AssemblyName>AMWin-MusicPresence</AssemblyName>
-    <Version>1.11.4</Version>
-    <FileVersion>1.11.4.0</FileVersion>
+    <Version>1.12.0</Version>
+    <Version Condition="'$(OtaBridge)' == 'true'">1.11.5</Version>
+    <DefineConstants Condition="'$(OtaBridge)' == 'true'">$(DefineConstants);OTA_BRIDGE</DefineConstants>
+    <FileVersion>$(Version).0</FileVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <SupportedOSPlatformVersion>10.0.26100.0</SupportedOSPlatformVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -32,7 +34,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources/AMWinRP-128x.png" LogicalName="TestIcon"/>
     <EmbeddedResource Include="../Chrome/manifest.json;../Chrome/player.js;../Chrome/worker.js" LogicalName="Chrome.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="ReleaseKey.txt" LogicalName="ReleaseKey"/>
+    <EmbeddedResource Include="ReleaseKey.txt" LogicalName="ReleaseKey" Condition="'$(OtaBridge)' == 'true'"/>
+    <EmbeddedResource Include="UpdateKey.txt" LogicalName="UpdateKey"/>
     <ProjectReference Include="../ThirdParty/DiscordRPC/DiscordRPC.csproj" />
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
     <PackageReference Include="Hardcodet.NotifyIcon.Wpf" Version="2.0.1" />

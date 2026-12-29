@@ -2,7 +2,7 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store 或 Chrome 網頁版）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[下載測試版](https://github.com/kkbox2a/AMWin-MusicPresence/releases) · [版本紀錄](CHANGELOG.md) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[新版下載](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases) · [舊版與過渡版](https://github.com/kkbox2a/AMWin-MusicPresence/releases) · [版本紀錄](CHANGELOG.md) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
 
 ## 第一次使用
 
@@ -40,9 +40,9 @@
 
 ## 更新與建置
 
-啟動 15 秒後及每 12 小時檢查此倉庫 GitHub Releases，包含預發行版，讀取 v主版.次版.修訂 格式的較新版本。更新時核對內嵌公鑰、RSA-PSS/SHA-256 簽章與執行檔版本。保留上一版為 .exe.previous。若新版無法正常開啟，關閉程式並將新版移開，將備份改回 AMWin-MusicPresence.exe。請勿改檔名或放入共用可寫目錄。
+v1.11.5 過渡版起，啟動 15 秒後及每 12 小時檢查 AMWin-MusicPresence-Releases 倉庫的 GitHub Releases，包含預發行版，讀取 v主版.次版.修訂 格式的較新版本。更新時核對內嵌公鑰、RSA-PSS/SHA-256 簽章與執行檔版本。保留上一版為 .exe.previous。若新版無法正常開啟，關閉程式並將新版移開，將備份改回 AMWin-MusicPresence.exe。請勿改檔名或放入共用可寫目錄。
 
-Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts/v版本號。發行者使用 -Sign 與本機 Windows CNG 金鑰簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
+Windows x64、.NET 10 SDK、PowerShell 7 執行 ./BuildReleases.ps1，輸出在 artifacts/v版本號。過渡版以 -Bridge 建置，限原 K1 持有者簽署。新版以 -Sign -KeyTool 指定另行保管的本機簽署工具。兩者均簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
 診斷參數 --mode-test 回傳 0 表示平衡模式、30 表示嚴格模式。--test 檢查比對、優先序和版本，--ui-test 載入設定介面，--probe 只讀播放資訊。--probe 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。--verify v主版.次版.修訂 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 

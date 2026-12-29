@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -36,8 +36,13 @@ namespace AMWin_RichPresence {
         public static string DiscordAppleMusicPauseImageKey = "applemusicpause1024x";
         public static string LastFMCredentialTargetName     = "AMWin MusicPresence Last FM Password";
         public static int    LastFMTimeBeforeScrobbling     = 20; // seconds
-        public static string GithubReleasesApiUrl           = "https://api.github.com/repos/kkbox2a/AMWin-MusicPresence/releases";
-        public static string GithubReleasesUrl              = "https://github.com/kkbox2a/AMWin-MusicPresence/releases";
+        public const string GithubReleasesApiUrl = "https://api.github.com/repos/kkbox2a/AMWin-MusicPresence-Releases/releases";
+        public const string GithubReleasesUrl = "https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases";
+#if OTA_BRIDGE
+        public const string SelfReleasesUrl = "https://github.com/kkbox2a/AMWin-MusicPresence/releases";
+#else
+        public const string SelfReleasesUrl = GithubReleasesUrl;
+#endif
         public static string GithubRepoUrl                  = "https://github.com/kkbox2a/AMWin-MusicPresence/";
         public static string DefaultAppleMusicRegion        = "US";
         public static string WindowsStartupFolder => Environment.GetFolderPath(Environment.SpecialFolder.Startup);
