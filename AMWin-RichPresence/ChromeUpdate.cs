@@ -13,6 +13,7 @@ internal static partial class ChromeBridge {
     static volatile bool ready;
     static volatile string report = "尚未收到版本", state = "未檢查";
     static long nextReload, connections;
+    const int ReloadCooldownMs = 300000, ReportWaitMs = 30000;
     internal static long Connections => Interlocked.Read(ref connections);
     internal static bool ConnectedSince(long baseline) => Enabled && Connections > baseline;
     static int syncing;
@@ -31,14 +32,18 @@ internal static partial class ChromeBridge {
         get {
             var current = report;
             var detail = !Enabled ? "未設定" : !Properties.Settings.Default.SyncChrome
-                ? "自動更新已關閉" : DisplayState(current, state);
+                ? "自動更新已關閉" : DisplayState(current, state,
+                    Interlocked.Read(ref nextReload) - Environment.TickCount64);
             return $"Chrome 回報 {current}　內建 {Bundled}　{detail}";
         }
     }
 
     // A different Chrome profile may report during the reload cooldown.
     // Only the latest report can justify showing a synchronized status.
-    static string DisplayState(string current, string status) {
+    static string DisplayState(string current, string status, long cooldownLeft = ReloadCooldownMs) {
+        if (status == "已要求重新載入" && current != Bundled.ToString() &&
+            cooldownLeft <= ReloadCooldownMs - ReportWaitMs)
+            return "尚未收到新版回報，請在播放用的 Chrome 設定檔確認擴充功能已啟用並重新載入";
         if (status != "已同步" || current == Bundled.ToString()) return status;
         if (!Version.TryParse(current, out var version)) return "等待同版回報";
         return version > Bundled ? "擴充功能較新" : "擴充功能較舊，等待重新載入";
@@ -138,12 +143,17 @@ internal static partial class ChromeBridge {
         if (current == Bundled) { state = "已同步"; return 1; }
         if (current > Bundled || Environment.TickCount64 < nextReload) return 1;
         if (!Matches(Folder)) { ready = false; state = "檔案不符，請修復"; return 1; }
-        nextReload = Environment.TickCount64 + 300000;
+        Interlocked.Exchange(ref nextReload, Environment.TickCount64 + ReloadCooldownMs);
         state = "已要求重新載入";
         return 2;
     }
 
     static bool DeploymentTest() {
+        const long boundary = ReloadCooldownMs - ReportWaitMs;
+        if (DisplayState("1.1.0", "已要求重新載入", boundary + 1) != "已要求重新載入" ||
+            !DisplayState("1.1.0", "已要求重新載入", boundary).Contains("尚未收到新版回報") ||
+            DisplayState(Bundled.ToString(), "已同步", 0) != "已同步" ||
+            DisplayState("1.1.0", "檔案不符", 0) != "檔案不符") return false;
         if (DisplayState("1.0.1", "已同步") == "已同步" ||
             DisplayState("舊版", "已同步") == "已同步" ||
             DisplayState("99.0.0", "已同步") == "已同步" ||

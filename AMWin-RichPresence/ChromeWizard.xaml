@@ -22,6 +22,7 @@
       <Button Padding="10,6" Margin="8,0" Click="Folder" Content="開啟資料夾"/>
       <Button Padding="10,6" Click="Browser" Content="開啟擴充功能頁"/>
      </WrapPanel>
+     <TextBlock x:Name="FolderNotice" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,8,0,0" Foreground="#FFD499"/>
     </StackPanel>
     <Border Background="#252B3B" CornerRadius="8" Padding="14" Margin="0,16">
      <TextBlock x:Name="Feedback" TextWrapping="Wrap" LineHeight="22" Foreground="#CCD7FF"/>

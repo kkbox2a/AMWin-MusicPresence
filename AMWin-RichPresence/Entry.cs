@@ -339,7 +339,31 @@ internal static class Entry {
         return await catalog.Read(b, now.AddSeconds(6), () => Task.FromResult(Pick("Studio"))) == Pick("Studio");
     }
 
+    static bool BackgroundSeekTest() {
+        var now = DateTime.UtcNow;
+        var prior = now.AddSeconds(-40);
+        DateTime? Seek(double pos, double age = 1, double end = 208, double length = 208,
+            double? rate = 1, double watermarkAge = 10) =>
+            AppleMusicBrowser.BackgroundSeek(now, prior, now.AddSeconds(-watermarkAge),
+                now.AddSeconds(-age), pos, end, length, rate);
+        if (Seek(104) != now.AddSeconds(-105) || Seek(5, 2) != now.AddSeconds(-7) ||
+            Seek(104, 5, 209, rate: null) != now.AddSeconds(-109) ||
+            Seek(0, 0) != now || Seek(42) != now.AddSeconds(-43)) return false;
+        foreach (var pos in new[] { -1d, double.NaN, double.PositiveInfinity, 207, 208, 209, 37, 39, 41 })
+            if (Seek(pos) != null) return false;
+        foreach (var bad in new[] { -1d, 0, double.NaN, double.PositiveInfinity, 206, 210, 86401 })
+            if (Seek(104, end: bad) != null || Seek(104, length: bad) != null) return false;
+        return Seek(104, -1) == null && Seek(104, 5.01) == null &&
+            Seek(104, watermarkAge: 1) == null && Seek(104, watermarkAge: 0) == null &&
+            Seek(104, rate: 0) == null && Seek(104, rate: 1.5) == null &&
+            AppleMusicBrowser.BackgroundSeek(now, null, prior, now, 104, 208, 208, 1) == now.AddSeconds(-104) &&
+            AppleMusicBrowser.BackgroundSeek(now, null, now, now.AddSeconds(-1), 104, 208, 208, 1) == null &&
+            AppleMusicBrowser.BackgroundSeek(now, null, default, now, 104, 208, 208, 1) == null &&
+            AppleMusicBrowser.BackgroundSeek(now, prior, default, now, 104, 208, 208, 1) == null;
+    }
+
     static bool TimelineTest() {
+        if (!BackgroundSeekTest()) return false;
         var now = DateTime.UtcNow;
         var previous = now.AddSeconds(-199);
         foreach (var position in new[] { double.NaN, double.PositiveInfinity, -1, 90000, 200, 201 })

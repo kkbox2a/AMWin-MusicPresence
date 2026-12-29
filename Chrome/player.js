@@ -15,7 +15,10 @@
   function remember({song, artist, album}, id, loading=false) {
     const previous = confirmed?.id === id && confirmed.song === song ? confirmed : undefined;
     confirmed = {song, artist:artist || previous?.artist, album:album || previous?.album, id, loading};
-    retired = undefined;
+    // Artwork and the watch URL may briefly revert after a worker lookup
+    // or a fresh page update. Keep the previous track excluded until the
+    // identity changes again. An actual return can reuse its own ID.
+    if (retired?.id === id) retired = undefined;
     return {title:song, id};
   }
   function track() {

@@ -51,8 +51,51 @@ public partial class ChromeWizard : Window {
         catch { Location.SelectAll(); Location.Focus(); Feedback.Text = "請按 Ctrl+C 複製路徑。"; }
     }
     void Folder(object sender, RoutedEventArgs e) {
-        try { Process.Start(new ProcessStartInfo(ChromeBridge.Folder) { UseShellExecute = true }); }
-        catch { Feedback.Text = "請複製上方路徑並貼到檔案總管。"; }
+        FolderNotice.Visibility = Visibility.Collapsed;
+        var error = OpenDirectory(ChromeBridge.Folder, ShellOpen, OpenById);
+        if (error == null) return;
+        FolderNotice.Text = error;
+        FolderNotice.Visibility = Visibility.Visible;
+        Location.SelectAll();
+        Location.BringIntoView();
+    }
+    static void ShellOpen(string path) {
+        using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int SHParseDisplayName(string name, IntPtr bind, out IntPtr id, uint mask, out uint attributes);
+    [DllImport("shell32.dll", ExactSpelling = true)]
+    static extern int SHOpenFolderAndSelectItems(IntPtr folder, uint count, IntPtr children, uint flags);
+    // With zero children the shell selects the supplied item in its parent.
+    // Select the manifest so Explorer opens Extension, not ChromeBridge.
+    static int OpenById(string path) {
+        var manifest = Path.Combine(path, "manifest.json");
+        if (!File.Exists(manifest)) return unchecked((int)0x80070002);
+        int hr = SHParseDisplayName(manifest, IntPtr.Zero, out var id, 0, out _);
+        if (hr < 0) return hr;
+        if (id == IntPtr.Zero) return unchecked((int)0x80004005);
+        try { return SHOpenFolderAndSelectItems(id, 0, IntPtr.Zero, 0); }
+        finally { Marshal.FreeCoTaskMem(id); }
+    }
+    internal static string? OpenDirectory(string path, Action<string> open, Func<string, int> retry) {
+        if (!Path.IsPathFullyQualified(path) || !Directory.Exists(path))
+            return "找不到擴充功能資料夾或沒有讀取權限，請重新執行設定。";
+        try { open(path); return null; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) {
+            int first = ex is System.ComponentModel.Win32Exception win ? win.NativeErrorCode : ex.HResult;
+            int hr;
+            try { hr = retry(path); }
+            catch (Exception second) when (second is not OutOfMemoryException) { hr = second.HResult; }
+            if (hr >= 0) return null;
+            var code = $"{ex.GetType().Name} 0x{first:X8} / 0x{hr:X8}";
+            // A secondary logon can read its own directory even if it cannot ask
+            // the desktop owner's Explorer to open it. Show only our bundle names.
+            string[] files = ["manifest.json", "player.js", "worker.js"];
+            if (!files.All(name => File.Exists(Path.Combine(path, name))))
+                return $"無法確認擴充功能檔案，請檢查權限或重新執行設定。（{code}）";
+            return $"檔案總管無法開啟。已在此列出資料夾內的擴充功能檔案：{string.Join("、", files)}。\n" +
+                $"請按「複製路徑」，在 Chrome 按「載入未封裝項目」，將路徑貼到選擇視窗的網址列。（{code}）";
+        }
     }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumCallback callback, IntPtr data);
@@ -109,7 +152,13 @@ public partial class ChromeWizard : Window {
             if (!await Task.Run(() => Navigate(chrome)) && !closed && step == 2)
                 Feedback.Text = "未確認擴充功能頁。請在 Chrome 網址列輸入 chrome://extensions/。";
         } catch { if (step == 2) Feedback.Text = "請在 Google Chrome 網址列輸入 chrome://extensions/。"; }
-        finally { opening = false; if (!closed) { if (ReferenceEquals(sender, Next)) { Folder(sender, e); await Task.Delay(600); } if (!closed) Activate(); } }
+        finally {
+            opening = false;
+            if (!closed && step is 2 or 3) {
+                if (ReferenceEquals(sender, Next)) { Folder(sender, e); await Task.Delay(600); }
+                if (!closed) Activate();
+            }
+        }
     }
     async void Continue(object sender, RoutedEventArgs e) {
         if (step == 4) { Close(); return; }
@@ -146,10 +195,31 @@ public partial class ChromeWizard : Window {
             Check();
         }
     }
+    // Exercise both shell results without opening real windows during diagnostics.
+    static bool TestFolder() {
+        var path = Path.Combine(Path.GetTempPath(), "AMWin 測試 " + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        try {
+            int calls = 0;
+            void Deny(string _) => throw new System.ComponentModel.Win32Exception(5, "private");
+            if (OpenDirectory(path, _ => { }, _ => ++calls) != null || calls != 0) return false;
+            if (OpenDirectory(path, Deny, _ => { calls++; return 0; }) != null || calls != 1) return false;
+            if (OpenDirectory(path, Deny, _ => throw new IOException())?.Contains("無法確認") != true)
+                return false;
+            foreach (var file in new[] { "manifest.json", "worker.js", "player.js", "private" })
+                File.WriteAllText(Path.Combine(path, file), "");
+            var message = OpenDirectory(path, Deny, _ => unchecked((int)0x80070005));
+            return message != null && message.Contains("manifest.json") && message.Contains("80070005")
+                && !message.Contains("private") && !message.Contains(path)
+                && OpenDirectory(Path.Combine(path, "missing"), _ => calls++, _ => ++calls) != null
+                && calls == 1;
+        } finally { Directory.Delete(path, true); }
+    }
+
     // Diagnostics exercise the actual waiting page and DispatcherTimer.
     // No install, registration, browser launch or version message is performed.
     internal async Task<bool> TestWaiting() {
-        if (Application.Current is not App { Diagnostic: true }) return false;
+        if (Application.Current is not App { Diagnostic: true } || !TestFolder()) return false;
         baseline = ChromeBridge.Connections;
         step = 2;
         Continue(Next, new RoutedEventArgs());
@@ -164,6 +234,7 @@ public partial class ChromeWizard : Window {
     void Check() {
         if (ChromeBridge.ConnectedSince(baseline)) {
             timer.Stop();
+            FolderNotice.Visibility = Visibility.Collapsed;
             Page(4, "Chrome 已連線",
                 $"已收到 AMWin · YouTube Music {ChromeBridge.Bundled} 的新回報。可開啟 YouTube Music 分頁或 PWA 播放歌曲。", "完成");
             Later.Visibility = Visibility.Collapsed;

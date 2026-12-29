@@ -59,6 +59,7 @@ internal sealed class AppleMusicBrowser {
     }
     private DateTime? start;
     private double duration;
+    private DateTime seekWatermark;
     private Album? album;
     private string? storefront;
     internal string Status { get; private set; } = "idle";
@@ -72,6 +73,7 @@ internal sealed class AppleMusicBrowser {
     internal void BreakTimeline() {
         start = null;
         lastSeen = default;
+        seekWatermark = default;
     }
 
     internal bool ObservePlayback(DateTime now) {
@@ -217,6 +219,41 @@ internal sealed class AppleMusicBrowser {
         return previous;
     }
 
+    // Chrome keeps the last seek position, not a continuously advancing clock.
+    // Only a newer timestamp can correct a previously verified player, even after a UI gap.
+    internal static DateTime? BackgroundSeek(DateTime now, DateTime? previous, DateTime watermark,
+        DateTime updated, double position, double end, double length, double? rate) {
+        if (watermark == default || updated <= watermark || updated > now ||
+            (now - updated).TotalSeconds > 5 || rate is not (null or 1) ||
+            !(length is > 0 and <= 86400) || !(end is > 0 and <= 86400) ||
+            Math.Abs(end - length) > 1 || !(position >= 0 && position < end)) return null;
+        var projected = position + (now - updated).TotalSeconds;
+        if (projected >= Math.Min(length, end)) return null;
+        var sample = SampleStart(now, previous, projected, length);
+        return sample != previous ? sample : null;
+    }
+
+    private async Task CheckBackgroundSeek(GlobalSystemMediaTransportControlsSession session) {
+        try {
+            var timeline = session.GetTimelineProperties();
+            if (timeline == null || timeline.StartTime != TimeSpan.Zero) return;
+            var updated = timeline.LastUpdatedTime.UtcDateTime;
+            var candidate = BackgroundSeek(DateTime.UtcNow, start, seekWatermark, updated,
+                timeline.Position.TotalSeconds, timeline.EndTime.TotalSeconds, duration,
+                session.GetPlaybackInfo()?.PlaybackRate);
+            if (candidate == null) return;
+            var current = await session.TryGetMediaPropertiesAsync();
+            if (current?.Title != track.Title || current.Artist != track.Artist ||
+                (current.AlbumTitle ?? "") != track.Album ||
+                session.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ||
+                session.GetTimelineProperties()?.LastUpdatedTime.UtcDateTime != updated) return;
+            start = candidate;
+            seekWatermark = updated;
+        } catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException) {
+            // A disappearing session must not clear an otherwise usable estimate.
+        }
+    }
+
     internal async Task<AppleMusicInfo?> ReadAsync(bool artwork, string region) {
         Status = "idle";
         var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
@@ -231,11 +268,21 @@ internal sealed class AppleMusicBrowser {
         var media = await session.TryGetMediaPropertiesAsync();
         if (media == null || string.IsNullOrWhiteSpace(media.Title) || string.IsNullOrWhiteSpace(media.Artist)) { BreakTimeline(); return null; }
         var player = Find(media.Title);
-        if (player == null) { BreakTimeline(); return null; }
+        if (player == null) {
+            // The tab strip can be incomplete for a poll when opening a new tab.
+            // Drop the old position. Only a later seek can re-establish the clock.
+            var missing = DateTime.UtcNow;
+            bool canRecover = seekWatermark != default && missing >= lastSeen &&
+                missing - lastSeen < TimeSpan.FromMilliseconds(YouTubeMusic.TabTrust.GapMs);
+            BreakTimeline();
+            if (canRecover) seekWatermark = missing;
+            return null;
+        }
         var now = DateTime.UtcNow;
         region = storefront ?? region.ToLowerInvariant();
         var identity = (media.Title, media.Artist, media.AlbumTitle ?? "", region);
         bool continuous = ObservePlayback(now);
+        if (track != identity || (!continuous && start.HasValue)) seekWatermark = default;
         if (track != identity) {
             // A new track on a continuously verified tab starts near the detection time.
             start = !player.Selected && continuous ? now : null;
@@ -259,7 +306,12 @@ internal sealed class AppleMusicBrowser {
         };
         var length = duration > 0 ? duration : album?.Duration ?? 0;
         // An invalid foreground sample must not keep a previous seek or an ended track alive.
-        if (player.Selected) start = SampleStart(now, start, player.Position, length);
+        if (player.Selected) {
+            start = SampleStart(now, start, player.Position, length);
+            seekWatermark = start.HasValue ? now : default;
+        } else if (!player.Minimized && seekWatermark != default) {
+            await CheckBackgroundSeek(session);
+        }
         if (start.HasValue && length is > 0 and <= 86400 && start.Value.AddSeconds(length) > DateTime.UtcNow) {
             song.PlaybackStart = start;
             song.PlaybackEnd = start.Value.AddSeconds(length);

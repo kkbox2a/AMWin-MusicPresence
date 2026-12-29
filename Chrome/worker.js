@@ -12,11 +12,25 @@ async function notify(payload) {
   } catch { return false; }
 }
 const checkVersion = () => notify({check:true});
-chrome.runtime.onStartup.addListener(checkVersion);
+// A newly installed worker can start before AMWin's pipe is listening.
+// Retry the version only. Never replay track metadata or issue another reload.
+let starting = false;
+async function announceVersion() {
+  if (starting || reloading) return;
+  starting = true;
+  try {
+    for (const delay of [0, 1000, 3000]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      if (reloading || !chrome.runtime.id || await checkVersion()) return;
+      if (reloading) return;
+    }
+  } finally { starting = false; }
+}
+chrome.runtime.onStartup.addListener(announceVersion);
 
 // Also attach to existing tabs and installed PWA windows without reloading playback.
 chrome.runtime.onInstalled.addListener(async () => {
-  void checkVersion();
+  void announceVersion();
   for (const t of await chrome.tabs.query({url:'https://music.youtube.com/*'})) {
     try { await chrome.scripting.executeScript({target:{tabId:t.id},files:['player.js']}); } catch {}
   }
