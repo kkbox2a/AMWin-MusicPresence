@@ -55,7 +55,8 @@ async function resolveVideo(message, sender) {
       world:'MAIN',func:playerVideo,args:[message.title]
     });
     if (item?.documentId === sender.documentId && item.frameId === 0 &&
-        item.result !== message.staleId && typeof item.result === 'string' && /^[A-Za-z0-9_-]{11}$/.test(item.result)) return item.result;
+        item.result !== message.staleId && !(Array.isArray(message.staleIds) && message.staleIds.includes(item.result)) &&
+        typeof item.result === 'string' && /^[A-Za-z0-9_-]{11}$/.test(item.result)) return item.result;
   } catch {}
   return '';
 }

@@ -9,16 +9,15 @@
       return /^\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//.exec(u.pathname)?.[1] ?? null;
     } catch { return null; }
   }
-  let confirmed, retired, suspended = false;
+  let confirmed, retired = [], suspended = false;
   // Missing metadata during a transition must not erase the last known
   // artist or album for this video, including IDs resolved by the worker.
   function remember({song, artist, album}, id, loading=false) {
     const previous = confirmed?.id === id && confirmed.song === song ? confirmed : undefined;
     confirmed = {song, artist:artist || previous?.artist, album:album || previous?.album, id, loading};
     // Artwork and the watch URL may briefly revert after a worker lookup
-    // or a fresh page update. Keep the previous track excluded until the
-    // identity changes again. An actual return can reuse its own ID.
-    if (retired?.id === id) retired = undefined;
+    // or a fresh page update. An actual return can reuse its own ID.
+    if (retired.some(t => t.id === id)) retired = retired.filter(t => t.id !== id);
     return {title:song, id};
   }
   function track() {
@@ -36,9 +35,10 @@
     if (confirmed && (confirmed.song !== song ||
         (artist && confirmed.artist && artist !== confirmed.artist) ||
         (album && confirmed.album && album !== confirmed.album))) {
-      // Title, artwork and watch URL can change in different frames. Keep
-      // the previous identity until a new ID is verified or that track returns.
-      retired = confirmed;
+      // Rapid skips can leave both artwork and URL several tracks behind.
+      // Keep only a small document-local history, never a playback log.
+      retired.unshift(confirmed);
+      if (retired.length > 4) retired.pop();
       confirmed = null;
     }
     // A worker lookup can finish before artist or album metadata arrives.
@@ -47,25 +47,24 @@
       confirmed.artist ||= artist;
       confirmed.album ||= album;
     }
-    const returning = retired && retired.song === song &&
-      (!retired.artist || artist === retired.artist) && (!retired.album || album === retired.album);
-    const staleId = returning ? undefined : retired?.id;
+    const stale = retired.filter(t => t.song !== song ||
+      (t.artist && artist !== t.artist) || (t.album && album !== t.album)).map(t => t.id);
     const ids = new Set(media.artwork.map(i => videoId(i.src)).filter(Boolean));
     for (const image of bar.querySelectorAll('img')) {
       const id = videoId(image.currentSrc);
-      if (id && id !== staleId && ids.has(id) && ids.size === 1) return remember({song, artist, album}, id);
+      if (id && !stale.includes(id) && ids.has(id) && ids.size === 1) return remember({song, artist, album}, id);
     }
     // Album art on other Google image hosts may not contain a video ID.
     const watch = new URL(location.href);
     const videos = watch.searchParams.getAll('v');
     const id = videos.length === 1 ? videos[0] : null;
-    if (id !== staleId && watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
+    if (!stale.includes(id) && watch.pathname === '/watch' && /^[\w-]{11}$/.test(id || '') &&
         ids.size === 0 && clean(document.title) === title + ' | YouTube Music') {
       return remember({song, artist, album}, id);
     }
     if (confirmed && !confirmed.loading && !videos.length && ids.size === 0) return {title:song, id:confirmed.id};
     // A playing track can have album artwork but no trusted video URL.
-    return {title:song, id:'', staleId};
+    return {title:song, id:'', staleId:stale[0], staleIds:stale.length > 1 ? stale : undefined};
   }
   let bar, last = '', due = 0, busy = false, dirty = false, wake, retries = 0;
   const observer = new MutationObserver(check);
@@ -155,7 +154,8 @@
     dirty = false;
     clearTimeout(wake);
     wake = undefined;
-    confirmed = retired = undefined;
+    confirmed = undefined;
+    retired = [];
     if (chrome.runtime?.id && last) chrome.runtime.sendMessage({title:'',id:''}).catch(() => {});
     last = '';
   });
