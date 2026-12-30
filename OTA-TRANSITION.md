@@ -25,3 +25,7 @@ foreach ($role in 'true','false') {
 ~~~
 
 After K1 signing, test the real signed bridge, missing and stale sidecar repair, the actual GitHub asset redirect, per-user preferences, restart and Chrome reports in an isolated Windows session. A cancelled staged update does not prove post-launch health. Do not publish if these checks fail.
+
+## Latest-only public EXE policy
+
+Direct users to https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest/download/AMWin-MusicPresence.exe. Keep the filename stable. For each future K2 release, verify the new Latest link, public hashes, signatures and automatic upgrade before retiring superseded K2 EXE assets. Keep only the latest K2 executable available for manual download. Keep the matching signature available for OTA and preserve version-specific signatures and corresponding source for installed clients. Do not remove the K1 bridge from the frozen original feed. This policy does not affect local rollback copies or Git tags.

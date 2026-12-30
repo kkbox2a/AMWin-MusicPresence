@@ -2,7 +2,7 @@
 
 在 Discord 桌面版顯示 Apple Music（Microsoft Store 或 Chrome 網頁版）與 YouTube Music（Google Chrome）播放狀態。Windows 11 24H2 或更新版本，x64 測試版。
 
-[新版下載](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases) · [舊版與過渡版](https://github.com/kkbox2a/AMWin-MusicPresence/releases) · [版本紀錄](CHANGELOG.md) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
+[下載最新版 AMWin-MusicPresence.exe](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest/download/AMWin-MusicPresence.exe) · [最新版簽章、校驗碼與原始碼](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest) · [版本紀錄](CHANGELOG.md) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3) · [GPL-3.0](LICENSE)
 
 ## 第一次使用
 
