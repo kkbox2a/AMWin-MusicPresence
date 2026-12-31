@@ -1,6 +1,11 @@
 # 版本紀錄
 
-每版下載、簽章與完整發布說明請見 [GitHub Releases](https://github.com/kkbox2a/AMWin-MusicPresence/releases)。
+[目前版本與下載](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases) · [歷史版本與過渡版](https://github.com/kkbox2a/AMWin-MusicPresence/releases)
+
+## 1.12.1
+
+- 修正啟用 YouTube Music 偵測後，長時間播放 Apple Music 時 AMWin 和 Windows 媒體服務的 CPU 用量持續上升的問題。
+- 共用 Windows 媒體管理器，每次偵測仍重新讀取播放來源。保留兩個播放器之間的自動切換，無須重新安裝 Chrome 擴充功能。
 
 ## 1.11.4 候選版（原始碼）
 
