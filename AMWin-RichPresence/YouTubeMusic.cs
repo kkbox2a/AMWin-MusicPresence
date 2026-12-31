@@ -256,8 +256,8 @@ internal static class YouTubeMusic {
     internal static Task<AppleMusicInfo?> ReadAsync() => ReadAsync(null);
     internal static async Task<AppleMusicInfo?> ReadAsync(Func<bool>? allowed) {
         Source = CoverStatus = "idle";
-        var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-        var playing = manager.GetSessions().Where(s =>
+        var sessionsNow = await MediaSessions.SnapshotAsync();
+        var playing = sessionsNow.Where(s =>
             (IsPlayerApp(s.SourceAppUserModelId) || s.SourceAppUserModelId.Equals("Chrome", StringComparison.OrdinalIgnoreCase)) &&
             s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing).ToArray();
         // Dedicated PWA metadata is independent of Chrome tabs. Never pair it with a browser tab.

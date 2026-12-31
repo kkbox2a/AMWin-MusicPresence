@@ -256,8 +256,8 @@ internal sealed class AppleMusicBrowser {
 
     internal async Task<AppleMusicInfo?> ReadAsync(bool artwork, string region) {
         Status = "idle";
-        var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-        var playing = manager.GetSessions().Where(s => s.SourceAppUserModelId == "Chrome" &&
+        var sessionsNow = await MediaSessions.SnapshotAsync();
+        var playing = sessionsNow.Where(s => s.SourceAppUserModelId == "Chrome" &&
             s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing).ToArray();
         if (playing.Length != 1) {
             if (playing.Length > 1) Reset();
