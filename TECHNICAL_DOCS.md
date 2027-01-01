@@ -1,6 +1,6 @@
 # AMWin-MusicPresence 技術架構
 
-本文依據 [v1.12.3 原始碼](AMWin-RichPresence) 與內建 Chrome 擴充功能 1.1.13。安裝與隱私設定見 [README](README.md)，版本差異見[版本紀錄](CHANGELOG.md)。
+本文依據 [v1.12.4 原始碼](AMWin-RichPresence) 與內建 Chrome 擴充功能 1.1.13。安裝與隱私設定見 [README](README.md)，版本差異見[版本紀錄](CHANGELOG.md)。
 
 ## 從播放來源到 Discord
 
@@ -10,7 +10,7 @@
 |---|---|---|
 | Apple Music 桌面版 | [AppleMusicClientScraper](AMWin-RichPresence/AppleMusicClientScraper.cs) 透過 FlaUI 和 Windows UI Automation 讀取播放器控制項。 | [AppleMusicWebScraper](AMWin-RichPresence/AppleMusicWebScraper.cs) 查詢 Apple Music。設定 Last.fm API 金鑰後，封面與曲長可先查 Last.fm，查不到再回到 Apple Music。 |
 | Apple Music 網頁版 | [AppleMusicBrowser](AMWin-RichPresence/AppleMusicBrowser.cs) 比對 Windows 媒體工作階段、Chrome 分頁、曲名與播放器進度。 | 依地區向 Apple iTunes Search 查詢。背景播放時可估算進度，重新取得有效的播放器位置後再校正。無法確認歌曲版本時略過不可靠的連結或封面。 |
-| YouTube Music 分頁及 PWA | [YouTubeMusic](AMWin-RichPresence/YouTubeMusic.cs) 比對 Windows 媒體資料與 Chrome 播放來源，可搭配擴充功能取得影片 ID。 | 用核對過的影片 ID 產生封面和聆聽連結。未啟用本機橋接、缺少影片網址且使用者已選擇上傳時，才可能透過 [CoverHost](AMWin-RichPresence/CoverHost.cs) 上傳縮圖。 |
+| YouTube Music 分頁及 PWA | [YouTubeMusic](AMWin-RichPresence/YouTubeMusic.cs) 比對 Windows 媒體資料與 Chrome 播放來源，可搭配擴充功能取得影片 ID。 | 用核對過的影片 ID 產生封面和聆聽連結。先前活動沒有連結時，取得連結後約 5.5 秒及首次補送後約 7.5 秒各補送一次最新活動。相同連結的專輯或藝人修訂不會重設計時。未啟用本機橋接、缺少影片網址且使用者已選擇上傳時，才可能透過 [CoverHost](AMWin-RichPresence/CoverHost.cs) 上傳縮圖。 |
 
 Apple Music 桌面版正在播放時優先於網頁版。若 Apple Music 與 YouTube Music 同時播放，依「同時播放時優先顯示 YouTube Music」決定來源。Discord 同步開關和暫停時顯示設定再決定活動是否可見。
 

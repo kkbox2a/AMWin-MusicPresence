@@ -167,13 +167,8 @@ internal class AppleMusicDiscordClient {
                     long now = Environment.TickCount64;
                     bool retry = resend.Due(now);
                     if (isConnected && current == sent && !retry) return;
-                    bool enriched = sent is { Link: null } old && current.Link != null &&
-                        old.Title == current.Title && old.Artist == current.Artist && old.Album == current.Album;
-                    bool changed = sent == null || sent.Link != current.Link || sent.Title != current.Title ||
-                        sent.Artist != current.Artist || sent.Album != current.Album;
                     client.SetPresence(rp);
-                    if (changed) resend.Reset(enriched, now);
-                    else if (retry) resend.Advance(now);
+                    bool enriched = resend.Record(sent, current, now);
                     sent = current;
                     if (enriched || retry) logger?.Log(enriched ? "YouTube link added" : "YouTube link refresh");
                 } else client.SetPresence(rp);
@@ -196,7 +191,7 @@ internal class AppleMusicDiscordClient {
         enabled = true;
         InitClient();
     }
-    private sealed record SentTrack(string Title, string Artist, string Album, string? Image, string? Link,
+    internal sealed record SentTrack(string Title, string Artist, string Album, string? Image, string? Link,
         long? Start, long? End, bool Small, bool Large, bool ShowAlbum, RPStatusDisplayOptions Display);
     // A text-only IPC update can reach Discord before the video ID. Repeat only
     // the current enriched presence, never a captured payload from a previous song.
@@ -204,6 +199,14 @@ internal class AppleMusicDiscordClient {
         private int remaining;
         private long next;
         internal bool Due(long now) => remaining > 0 && now >= next;
+        // The bridge verifies the URL before it reaches us. Album and artist can
+        // arrive with the URL or one poll later. Neither identifies a retry.
+        internal bool Record(SentTrack? previous, SentTrack current, long now) {
+            bool enriched = previous is { Link: null } && current.Link != null;
+            if (previous == null || previous.Link != current.Link) Reset(enriched, now);
+            else if (Due(now)) Advance(now);
+            return enriched;
+        }
         internal void Reset(bool enriched, long now) {
             remaining = enriched ? 2 : 0;
             next = now + 5500;

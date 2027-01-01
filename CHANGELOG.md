@@ -8,6 +8,13 @@
 
 以下按版本號由新到舊排列，日期採 GitHub 發布時間（UTC）。各版的設定與限制記錄當時的行為，現行操作請參閱 [README](README.md)。
 
+## 1.12.4 YouTube Music 換曲資訊補送
+
+2027-01-01 · 正式版 · [v1.12.4 發布說明](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/tag/v1.12.4)
+
+- 修正換曲時影片連結、專輯或藝人資料分批到達，導致 Discord 可能缺少封面、專輯及聆聽按鈕的問題。
+- 使用目前已核對的影片連結與最新活動資料，最多補送兩次。切換影片或清除活動會取消舊排程。Chrome 擴充功能維持 1.1.13，OTA 來源及簽章驗證不變。
+
 ## 1.12.3 更新後的啟動保護
 
 2027-01-01 · 正式版 · [v1.12.3 發布說明](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/tag/v1.12.3)

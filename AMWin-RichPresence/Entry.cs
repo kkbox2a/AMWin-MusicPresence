@@ -259,6 +259,21 @@ internal static class Entry {
 
     static bool RegressionChecks() {
         var retry = new AppleMusicDiscordClient.LinkRefresh();
+        var partial = new AppleMusicDiscordClient.SentTrack("Track", "Artist", "", null, null,
+            1, 200, true, true, true, AppleMusicDiscordClient.RPStatusDisplayOptions.SongName);
+        var full = partial with { Album = "Album", Artist = "Artist & Guest", Image = "cover", Link = "verified" };
+        var corrected = full with { Album = "Final album", Start = 2 };
+        if (retry.Record(null, full, 0) || retry.Due(8000) ||
+            retry.Record(full, partial, 9000) || !retry.Record(partial, full, 10000) ||
+            retry.Record(full, corrected, 11000) || retry.Due(15499) || !retry.Due(15500)) return false;
+        retry.Record(corrected, corrected, 15500);
+        if (retry.Due(22999) || !retry.Due(23000)) return false;
+        retry.Record(corrected, corrected, 23000);
+        if (retry.Due(40000)) return false;
+        // A different verified video, an unverified track or a clear cancels pending work.
+        foreach (var next in new[] { full with { Link = "other" }, partial }) {
+            if (!retry.Record(partial, full, 0) || retry.Record(full, next, 1000) || retry.Due(9000)) return false;
+        }
         retry.Reset(true, 0);
         if (retry.Due(5499) || !retry.Due(5500)) return false;
         retry.Advance(5500);
