@@ -16,7 +16,8 @@ internal static class Updates {
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) {
         Timeout = TimeSpan.FromMinutes(4), MaxResponseContentBufferSize = 160 * 1024 * 1024
     };
-    static Updates() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("AMWin-MusicPresence/1.11");
+    internal static string UserAgent => "AMWin-MusicPresence/" + Version.Parse(Constants.ProgramVersionBase[1..]).ToString(3);
+    static Updates() => Http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
 
     internal static Version? Parse(string tag) =>
         Regex.IsMatch(tag, @"\Av[0-9]+\.[0-9]+\.[0-9]+\z") &&
@@ -69,10 +70,14 @@ internal static class Updates {
 
     static bool VerifyWith(string resource, string tag, Stream file, byte[] signature) {
         if (signature.Length != 384 || Parse(tag) == null) return false;
+        return VerifyDigest(resource, tag, Convert.ToHexString(SHA256.HashData(file)), signature);
+    }
+
+    private static bool VerifyDigest(string resource, string tag, string digest, byte[] signature) {
         using var reader = new StreamReader(typeof(Updates).Assembly.GetManifestResourceStream(resource)!);
         using var key = RSA.Create();
         key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(reader.ReadToEnd()), out _);
-        var payload = tag + "\n" + Convert.ToHexString(SHA256.HashData(file));
+        var payload = tag + "\n" + digest;
         return key.VerifyData(Encoding.UTF8.GetBytes(payload), signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
     }
 
@@ -87,10 +92,30 @@ internal static class Updates {
         input.Position = 0;
         var data = await Download($"{Constants.SelfReleasesUrl}/download/{tag}/{FileName}.sig", 384);
         if (!Verify(tag, input, data)) throw new CryptographicException();
-        try { SaveSignature(sig, data); } catch (IOException) {} catch (UnauthorizedAccessException) {}
+        try { SaveSidecar(sig, data); } catch (IOException) {} catch (UnauthorizedAccessException) {}
     }
 
-    static void SaveSignature(string path, byte[] data) {
+    // The previous updater may have left its checksum behind. Only refresh an
+    // existing release-format checksum once the new process has launched.
+    // This leaves the old checksum intact if replacement or launch fails.
+    internal static void RefreshChecksum(string exe) {
+        string path = exe + ".sha256", side = exe + ".sig";
+        if (Path.GetFileName(exe) != FileName || !File.Exists(path) || !File.Exists(side) ||
+            new FileInfo(path).Length > 128 || new FileInfo(side).Length != 384) return;
+        string original = File.ReadAllText(path);
+        var match = Regex.Match(original, @"\A([0-9a-fA-F]{64})  AMWin-MusicPresence\.exe\r?\n?\z");
+        if (!match.Success) return;
+        using var binary = File.OpenRead(exe);
+        var tag = "v" + Version.Parse(FileVersionInfo.GetVersionInfo(exe).FileVersion!).ToString(3);
+        var sig = File.ReadAllBytes(side);
+        // A matching signed sidecar needs no rewrite or full EXE read.
+        if (VerifyDigest(SelfKey, tag, match.Groups[1].Value.ToUpperInvariant(), sig)) return;
+        var hash = Convert.ToHexString(SHA256.HashData(binary));
+        if (!VerifyDigest(SelfKey, tag, hash, sig) || File.ReadAllText(path) != original) return;
+        SaveSidecar(path, Encoding.ASCII.GetBytes(hash + "  " + FileName + "\r\n"));
+    }
+
+    static void SaveSidecar(string path, byte[] data) {
         var temp = path + "." + Guid.NewGuid().ToString("N");
         try {
             File.WriteAllBytes(temp, data);
@@ -130,14 +155,14 @@ internal static class Updates {
         bool changed = false;
         try {
             File.Move(stage, exe);
-            SaveSignature(side, signature);
+            SaveSidecar(side, signature);
             changed = true;
             launch();
         } catch {
             File.Move(backup, exe, true);
             if (changed) {
                 if (previous == null) File.Delete(side);
-                else SaveSignature(side, previous);
+                else SaveSidecar(side, previous);
             }
             throw;
         }

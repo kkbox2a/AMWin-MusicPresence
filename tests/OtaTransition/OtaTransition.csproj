@@ -9,7 +9,7 @@
     <DefineConstants Condition="'$(OtaBridge)' == 'true'">$(DefineConstants);OTA_BRIDGE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../AMWin-RichPresence/Updates.cs;../../AMWin-RichPresence/Constants.cs" />
+    <Compile Include="../../AMWin-RichPresence/UpdateSchedule.cs;../../AMWin-RichPresence/Updates.cs;../../AMWin-RichPresence/Constants.cs" />
     <EmbeddedResource Include="../../AMWin-RichPresence/ReleaseKey.txt" LogicalName="ReleaseKey" Condition="'$(OtaBridge)' == 'true'"/>
     <EmbeddedResource Include="../../AMWin-RichPresence/UpdateKey.txt" LogicalName="UpdateKey"/>
   </ItemGroup>

@@ -67,7 +67,7 @@
                                 <TextBlock Margin="0 6 0 6" FontSize="12" TextWrapping="Wrap" Text="平衡模式會依歌名及音訊標記辨識背景分頁，無法確認背景網址，可能誤判。嚴格模式須先選取播放分頁確認來源。"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=YouTubeMusic, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同步 YouTube Music（Chrome 分頁與 PWA）至 Discord"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=PreferYouTube, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="同時播放時優先顯示 YouTube Music"/>
-                                <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=AutomaticInstall, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="自動安裝已簽章的更新並重啟（含測試版）"/>
+                                <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=AutomaticInstall, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="{x:Static properties:Localisation.Settings_General_AutomaticInstall}"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=UploadCover, Mode=TwoWay}" Click="CheckBox_CheckForUpdatesOnStartup_Click" Content="無歌曲網址時，上傳 YouTube Music 縮圖"/>
                                 <TextBlock Margin="40 0 0 10" FontSize="12" TextWrapping="Wrap" Text="僅上傳裁切後的縮圖至 tmpfiles.org，公開連結預計保留 1 小時。第三方快取可能更久。"/>
                                 <CheckBox IsChecked="{Binding Source={x:Static properties:Settings.Default}, Path=SyncChrome, Mode=TwoWay}" Click="SyncChromeChanged" Content="讓 Chrome 擴充功能跟隨主程式自動更新"/>
@@ -77,7 +77,7 @@
                                     <Button Click="SetupChrome" Margin="8 0 0 0" Content="Chrome 安裝精靈與修復"/>
                                 </StackPanel>
                                 <TextBlock TextWrapping="Wrap" Margin="0 4 0 10" Text="首次請在 chrome://extensions 載入未封裝項目。1.0.0、1.0.1 請手動重新載入一次。設定後會停用第三方縮圖上傳，改用 YouTube 封面與歌曲連結。"/>
-                                <Button Click="UpdateNow" Content="立即檢查更新"/>
+                                <Button Click="UpdateNow" Content="{x:Static properties:Localisation.Settings_General_UpdateNow}"/>
                                 <TextBlock
                                     x:Name="SectionTitleGeneral"
                                     FontSize="18" FontWeight="Bold" Padding="0 15 0 5" Margin="0 0 0 7" VerticalAlignment="Top" 

@@ -1,6 +1,6 @@
 # AMWin-MusicPresence 技術架構
 
-本文依據 [v1.12.1 原始碼](https://github.com/kkbox2a/AMWin-MusicPresence/commit/c1a286905ee68bc9aff096874f19097901228963) 與內建 Chrome 擴充功能 1.1.13。安裝與隱私設定見 [README](README.md)，版本差異見[版本紀錄](CHANGELOG.md)。
+本文依據 [v1.12.2 原始碼](AMWin-RichPresence) 與內建 Chrome 擴充功能 1.1.13。安裝與隱私設定見 [README](README.md)，版本差異見[版本紀錄](CHANGELOG.md)。
 
 ## 從播放來源到 Discord
 
@@ -46,7 +46,9 @@ Apple Music 桌面版正在播放時優先於網頁版。若 Apple Music 與 You
 
 安裝前會用內嵌公鑰驗證版本標籤與 EXE 雜湊的 RSA-PSS/SHA-256 簽章，再核對檔案版本。替換時將舊 EXE 保存為 `.previous`。若替換或建立新程序時拋出例外，程式會嘗試還原。新程序建立後若在初始化期間退出，請依 [README 的復原步驟](README.md#更新後無法啟動) 處理。
 
-手動下載的 `.sha256` 只適用於同一次發行的 EXE。現行 OTA 替換 EXE 與 `.sig`，不會同步改寫本機舊的 `.sha256`。重新核對時請使用實際安裝版本對應的校驗檔。詳見 [OTA 過渡與發布規範](OTA-TRANSITION.md)。
+[UpdateSchedule](AMWin-RichPresence/UpdateSchedule.cs) 在啟用後等待 15 秒，之後每次檢查完成再等待 12 小時。停用會取消目前排程，替換前也會再次確認該次自動更新仍有效。手動檢查獨立於排程。
+
+手動下載的 `.sha256` 只適用於同一次發行的 EXE。自 v1.12.2 起，新程序啟動後會比對標準格式的既有摘要與本機 `.sig`。若兩者不符，程式才會讀取完整 EXE 並驗簽，驗證成功後才替換摘要。這也涵蓋從舊程式升級後留下的過期摘要。重新核對時請使用實際安裝版本對應的校驗檔。詳見 [OTA 過渡與發布規範](OTA-TRANSITION.md)。
 
 ## 回歸測試入口
 

@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Settings_General_UpdateOnStartup" xml:space="preserve">
-    <value>Açılışta güncellemeleri kontrol et</value>
+    <value>Başlangıçta ve 12 saatte bir güncellemeleri denetle</value>
   </data>
   <data name="Settings_General_ComposerAsArtist" xml:space="preserve">
     <value>Besteciyi sanatçı olarak kabul et</value>
@@ -271,7 +271,7 @@
     <value>Yeni guncelleme mevcut</value>
   </data>
   <data name="Message_AppUpdate" xml:space="preserve">
-    <value>AMWin-RP icin yeni bir guncelleme mevcut. Surumleri goruntulemek ister misiniz?</value>
+    <value>{0} indirilip doğrulandıktan sonra uygulama yeniden başlatılsın mı? Ön sürümler dahildir.</value>
   </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Ayarlar</value>
@@ -365,5 +365,17 @@
   </data>
   <data name="Settings_Scrobbling_SectionTitleShort" xml:space="preserve">
     <value>Scrobbling</value>
+  </data>
+  <data name="Settings_General_AutomaticInstall" xml:space="preserve">
+    <value>İmzalı güncellemeleri otomatik yükle ve yeniden başlat (ön sürümler dahil)</value>
+  </data>
+  <data name="Settings_General_UpdateNow" xml:space="preserve">
+    <value>Şimdi denetle</value>
+  </data>
+  <data name="Message_UpToDate" xml:space="preserve">
+    <value>Uygulama güncel.</value>
+  </data>
+  <data name="Message_UpdateFailed" xml:space="preserve">
+    <value>Güncelleme başarısız. Ağı, imzayı ve klasör izinlerini kontrol edin.</value>
   </data>
 </root>

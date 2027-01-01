@@ -185,7 +185,12 @@ namespace AMWin_RichPresence {
             base.OnStartup(e);
             if (Diagnostic) return;
             // Start after WPF has installed its dispatcher synchronization context.
-            if (Prefs.Default.CheckForUpdatesOnStartup) _ = UpdateLoop();
+            Prefs.Default.PropertyChanged += UpdatePreferenceChanged;
+            schedule.SetEnabled(Prefs.Default.CheckForUpdatesOnStartup, ScheduledCheck);
+            _ = Task.Run(() => {
+                try { Updates.RefreshChecksum(Environment.ProcessPath!); }
+                catch (Exception ex) { logger?.Log($"Checksum refresh failed: {ex.GetType().Name}"); }
+            });
             taskbarIcon = (TaskbarIcon)FindResource("TaskbarIcon");
             if (!ChromeBridge.Enabled && Prefs.Default.YouTubeMusic && !Prefs.Default.ChromeIntroSeen) {
                 Current.Dispatcher.BeginInvoke(new Action(() => {
@@ -206,6 +211,8 @@ namespace AMWin_RichPresence {
 
         private void Application_Exit(object sender, ExitEventArgs e) {
             if (Diagnostic) return;
+            Prefs.Default.PropertyChanged -= UpdatePreferenceChanged;
+            schedule.SetEnabled(false, ScheduledCheck);
             settingsWait?.Unregister(null);
             taskbarIcon?.Dispose();
             lock (gate) { closed = true; discordClient.Disable(); youtube.Disable(); }
@@ -398,32 +405,62 @@ namespace AMWin_RichPresence {
             } catch (Exception e) { logger?.Log($"Discord unavailable: {e.GetType().Name}"); }
         }
 
-        private async Task UpdateLoop() {
-            await Task.Delay(15000);
-            while (!closed && Prefs.Default.CheckForUpdatesOnStartup) {
-                await CheckForUpdates(false);
-                await Task.Delay(TimeSpan.FromHours(12));
+        private readonly UpdateSchedule schedule = new();
+        private async Task ScheduledCheck(CancellationToken token) {
+            // An earlier download can still be winding down after a quick off/on.
+            while (checking) await Task.Delay(1000, token);
+            await CheckForUpdates(false, token);
+        }
+
+        internal bool TestUpdateBinding(SettingsWindow window) {
+            if (!Diagnostic) return false;
+            var settings = Prefs.Default;
+            var original = settings.CheckForUpdatesOnStartup;
+            settings.PropertyChanged += UpdatePreferenceChanged;
+            try {
+                var box = window.CheckBox_CheckForUpdatesOnStartup;
+                foreach (bool enabled in new[] { false, true, false, true }) {
+                    box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, enabled);
+                    if (settings.CheckForUpdatesOnStartup != enabled || schedule.Enabled != enabled) return false;
+                }
+                return true;
+            } finally {
+                settings.PropertyChanged -= UpdatePreferenceChanged;
+                schedule.SetEnabled(false, ScheduledCheck);
+                settings.CheckForUpdatesOnStartup = original;
             }
         }
+        private void UpdatePreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) {
+            if (e.PropertyName != nameof(Prefs.CheckForUpdatesOnStartup)) return;
+            if (Dispatcher.CheckAccess()) Apply();
+            else Dispatcher.BeginInvoke((Action)Apply);
+
+            void Apply() => schedule.SetEnabled(!closed && Prefs.Default.CheckForUpdatesOnStartup, ScheduledCheck);
+        }
+
         private bool checking;
-        internal async Task CheckForUpdates(bool manual) {
-            if (checking) return;
+        internal async Task CheckForUpdates(bool manual, CancellationToken token = default) {
+            bool Active() => !closed && !token.IsCancellationRequested && (manual || Prefs.Default.CheckForUpdatesOnStartup);
+            if (checking || !Active()) return;
             checking = true;
             try {
                 var tag = await Updates.Next();
+                if (!Active()) return;
                 if (tag == null) {
-                    if (manual) System.Windows.MessageBox.Show("已是最新版本。");
+                    if (manual) System.Windows.MessageBox.Show(Localisation.Message_UpToDate);
                     return;
                 }
                 if ((manual || !Prefs.Default.AutomaticInstall) &&
-                    System.Windows.MessageBox.Show($"下載並驗證 {tag}，成功後將重新啟動。包含測試版，是否繼續？",
-                     "AMWin-MusicPresence", MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes) return;
-                if (closed) return;
-                await Updates.Install(tag, () => !closed);
+                    System.Windows.MessageBox.Show(string.Format(Localisation.Message_AppUpdate, tag),
+                     Localisation.Message_AppUpdate_Title, MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes) return;
+                if (!Active()) return;
+                await Updates.Install(tag, Active);
                 await Dispatcher.InvokeAsync(() => Shutdown());
+            } catch (OperationCanceledException) when (!Active()) {
+                // The app closed or this automatic check was disabled before replacement.
             } catch (Exception ex) {
                 logger?.Log($"Update failed: {ex.GetType().Name}");
-                if (manual) System.Windows.MessageBox.Show("更新失敗，請檢查網路、簽章和資料夾權限。");
+                if (manual) System.Windows.MessageBox.Show(Localisation.Message_UpdateFailed);
             } finally { checking = false; }
         }
     }

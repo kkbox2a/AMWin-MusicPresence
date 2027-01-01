@@ -8,6 +8,14 @@
 
 以下按版本號由新到舊排列，日期採 GitHub 發布時間（UTC）。各版的設定與限制記錄當時的行為，現行操作請參閱 [README](README.md)。
 
+## 1.12.2 自動更新與校驗檔
+
+2027-01-01 · 正式版 · [v1.12.2 發布說明](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/tag/v1.12.2)
+
+- 在設定中重新開啟自動檢查後，約 15 秒後開始檢查，之後每 12 小時一次。關閉時取消排程，不影響「立即檢查更新」。
+- 新版啟動時，若已有標準格式的 `.sha256`，且摘要與本機簽章不符，會核驗 EXE 與簽章再更新校驗檔。未提供校驗檔時不會自行建立。
+- 更新請求的 User-Agent 改用實際執行版本。同步更新九種語系的檢查、安裝及錯誤訊息。
+
 ## 1.12.1 長時間播放時的 CPU 負載
 
 2026-12-31 · 正式版 · [v1.12.1 發布說明](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/tag/v1.12.1)

@@ -50,7 +50,13 @@ internal static class Entry {
                 if (Properties.Localisation.Taskbar_Exit_Title != "結束") return 15;
                 var app = new App(true);
                 app.InitializeComponent();
-                _ = new SettingsWindow();
+                var window = new SettingsWindow();
+                if (!app.TestUpdateBinding(window)) return 20;
+                foreach (var language in new[] { "en", "de", "es", "es-MX", "ja", "ko", "ru", "tr", "zh-TW" }) {
+                    var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+                    string? prompt = Properties.Localisation.ResourceManager.GetString("Message_AppUpdate", culture);
+                    if (prompt == null || !string.Format(prompt, "v1.2.3").Contains("v1.2.3")) return 21;
+                }
                 var wizard = new ChromeWizard();
                 wizard.Show();
                 wizard.Close();

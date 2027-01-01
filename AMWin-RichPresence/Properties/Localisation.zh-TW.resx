@@ -237,7 +237,7 @@
     <value>有新版本</value>
   </data>
   <data name="Message_AppUpdate" xml:space="preserve">
-    <value>發現新版本，是否查看發行頁面？</value>
+    <value>下載並驗證 {0}，成功後將重新啟動。包含測試版，是否繼續？</value>
   </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>設定</value>
@@ -332,5 +332,17 @@
   </data>
   <data name="Settings_Scrobbling_SectionTitleShort" xml:space="preserve">
     <value>播放紀錄</value>
+  </data>
+  <data name="Settings_General_AutomaticInstall" xml:space="preserve">
+    <value>自動安裝已簽章的更新並重啟（含測試版）</value>
+  </data>
+  <data name="Settings_General_UpdateNow" xml:space="preserve">
+    <value>立即檢查更新</value>
+  </data>
+  <data name="Message_UpToDate" xml:space="preserve">
+    <value>已是最新版本。</value>
+  </data>
+  <data name="Message_UpdateFailed" xml:space="preserve">
+    <value>更新失敗，請檢查網路、簽章和資料夾權限。</value>
   </data>
 </root>

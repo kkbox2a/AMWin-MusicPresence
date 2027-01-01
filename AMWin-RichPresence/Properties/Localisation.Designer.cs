@@ -78,7 +78,7 @@ namespace AMWin_RichPresence.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A new update for AMWin-RP is available. Would you like to view the releases?.
+        ///   Prompts to download and verify the selected version before restarting.
         /// </summary>
         public static string Message_AppUpdate {
             get {
@@ -86,6 +86,11 @@ namespace AMWin_RichPresence.Properties {
             }
         }
         
+        public static string Settings_General_AutomaticInstall => ResourceManager.GetString("Settings_General_AutomaticInstall", resourceCulture);
+        public static string Settings_General_UpdateNow => ResourceManager.GetString("Settings_General_UpdateNow", resourceCulture);
+        public static string Message_UpToDate => ResourceManager.GetString("Message_UpToDate", resourceCulture);
+        public static string Message_UpdateFailed => ResourceManager.GetString("Message_UpdateFailed", resourceCulture);
+
         /// <summary>
         ///   Looks up a localized string similar to New update available.
         /// </summary>
@@ -591,7 +596,7 @@ namespace AMWin_RichPresence.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Check for updates on startup.
+        ///   Check at startup and every 12 hours.
         /// </summary>
         public static string Settings_General_UpdateOnStartup {
             get {

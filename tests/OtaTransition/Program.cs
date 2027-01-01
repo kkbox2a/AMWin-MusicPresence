@@ -34,13 +34,75 @@ static class Entry {
         r.Headers.Location = new Uri(target);
         HttpClientHandler.Calls.Enqueue((url,r));
     }
+    static void CheckSchedule() {
+        var waits = new Queue<(TimeSpan Delay, TaskCompletionSource Gate, CancellationToken Token)>();
+        var scheduler = new UpdateSchedule((delay, token) => {
+            var gate = new TaskCompletionSource();
+            waits.Enqueue((delay, gate, token));
+            return gate.Task;
+        });
+        int checks = 0;
+        Task Check(CancellationToken token) { checks++; return Task.CompletedTask; }
+        scheduler.SetEnabled(false, Check);
+        scheduler.SetEnabled(true, Check);
+        scheduler.SetEnabled(true, Check);
+        var first = waits.Dequeue();
+        Assert(first.Delay == TimeSpan.FromSeconds(15) && waits.Count == 0, "single startup schedule");
+        first.Gate.SetResult();
+        var periodic = waits.Dequeue();
+        Assert(checks == 1 && periodic.Delay == TimeSpan.FromHours(12), "12 hour interval");
+        scheduler.SetEnabled(false, Check);
+        scheduler.SetEnabled(true, Check);
+        periodic.Gate.SetResult();
+        Assert(periodic.Token.IsCancellationRequested && checks == 1 && waits.Count == 1, "stale timer ignored");
+        waits.Dequeue().Gate.SetResult();
+        Assert(checks == 2 && waits.Count == 1, "re-enable without restart");
+        scheduler.SetEnabled(false, Check);
+        waits.Dequeue().Gate.SetResult();
+        Assert(checks == 2 && waits.Count == 0, "shutdown");
+    }
+
+    static void CheckChecksum(string input, bool trusted) {
+        var root = Directory.CreateTempSubdirectory();
+        try {
+            string exe = Path.Combine(root.FullName, Path.GetFileName(input));
+            string side = exe + ".sha256";
+            File.Copy(input, exe);
+            File.Copy(input + ".sig", exe + ".sig");
+            Updates.RefreshChecksum(exe);
+            Assert(!File.Exists(side), "no unsolicited checksum file");
+            File.WriteAllText(side, "custom");
+            Updates.RefreshChecksum(exe);
+            Assert(File.ReadAllText(side) == "custom", "preserve unrelated contents");
+            string stale = new string('0', 64) + "  AMWin-MusicPresence.exe\r\n";
+            File.WriteAllText(side, stale);
+            Updates.RefreshChecksum(exe);
+            using (var file = File.OpenRead(exe)) {
+                string expected = Convert.ToHexString(SHA256.HashData(file)) + stale[64..];
+                Assert(File.ReadAllText(side) == (trusted ? expected : stale), "only trusted binary repairs checksum");
+            }
+            File.WriteAllText(side, stale);
+            File.WriteAllBytes(exe + ".sig", new byte[384]);
+            Updates.RefreshChecksum(exe);
+            Assert(File.ReadAllText(side) == stale, "invalid signature leaves checksum alone");
+        } finally { root.Delete(true); }
+    }
+
     static async Task Main(string[] args) {
+        CheckSchedule();
 
         const string s2 = "https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases";
         const string name = "AMWin-MusicPresence.exe";
         var old = Path.Combine(args[0],name);
         var next = Path.Combine(args[1],name);
         var sig = File.ReadAllBytes(next+".sig");
+#if OTA_BRIDGE
+        CheckChecksum(old, true);
+        CheckChecksum(next, false);
+#else
+        CheckChecksum(next, true);
+        CheckChecksum(old, false);
+#endif
         bool Self(string path,string tag) {
             using var input = File.OpenRead(path);
             return Updates.Verify(tag,input,File.ReadAllBytes(path+".sig"));
@@ -59,6 +121,7 @@ static class Entry {
         Assert(!Updates.IsUpgrade("v1.11.9",new Version(1,11,5,0)) &&
                !Updates.IsUpgrade("v1.12.0",new Version(1,12,0,0)) &&
                Updates.IsUpgrade("v1.12.1",new Version(1,12,0,0)),"floor, equal and future");
+        Assert(Updates.UserAgent == "AMWin-MusicPresence/" + version[1..], "versioned User-Agent");
         var own=Environment.ProcessPath!;
         Assert(Path.GetFileName(own)==name && Constants.ProgramVersionBase==version+".0","fixture identity");
         var url=self+"/download/"+version+"/"+name+".sig";
