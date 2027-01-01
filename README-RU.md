@@ -1,5 +1,9 @@
+> Эта страница описывает исходный проект AMWin-RP.
+>
+> **AMWin-MusicPresence** · [Инструкция по установке](README.md) · [Последняя версия](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest)
+
 # AMWin-RP
-![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README.md) | [Korean](README-KO.md) | [Japanese](README-JA.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
+![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README-UPSTREAM.md) | [Korean](README-KO.md) | [Japanese](README-JA.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
 
 Клиент Discord Rich Presence для нативного приложения Apple Music на Windows.  
 Также включает скробблинг в Last.FM и ListenBrainz.
@@ -11,7 +15,7 @@
 ## Установка
 AMWin-RP требует Windows 11 24H2 или новее.
 
-Сборки доступны [здесь](https://github.com/PKBeam/AMWin-RP/releases).
+[Выпуски исходного проекта AMWin-RP](https://github.com/PKBeam/AMWin-RP/releases)
 
 ### Какой релиз выбрать?
 Выберите `x64` или `ARM64` в зависимости от процессора вашего ПК.  

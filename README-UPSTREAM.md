@@ -1,3 +1,7 @@
+> This page documents the original AMWin-RP project.
+>
+> **AMWin-MusicPresence** · [Installation guide](README.md) · [Latest release](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest)
+
 # AMWin-RP
 ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([한국어](README-KO.md) | [日本語](README-JA.md) | [Russian](README-RU.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
 
@@ -11,7 +15,7 @@ Also includes scrobbling for Last.FM and ListenBrainz.
 ## Installation
 AMWin-RP requires Windows 11 24H2 or later.
 
-Builds can be found [here](https://github.com/PKBeam/AMWin-RP/releases).
+[Original AMWin-RP releases](https://github.com/PKBeam/AMWin-RP/releases)
 
 ### Which release do I use?
 Pick x64 or ARM64 based on what processor your PC has. (If you have an Intel or AMD CPU, pick the x64 release.)

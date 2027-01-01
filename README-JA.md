@@ -1,5 +1,9 @@
+> このページは元のプロジェクト AMWin-RP の資料です。
+>
+> **AMWin-MusicPresence** · [インストール手順](README.md) · [最新版のダウンロード](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest)
+
 # AMWin-RP 
-![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README.md) | [한국어](README-KO.md) | [Russian](README-RU.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
+![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README-UPSTREAM.md) | [한국어](README-KO.md) | [Russian](README-RU.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
 
 Apple MusicのネイティブWindowsアプリ向けのDiscord Rich Presenceクライアントです。
 Last.FMおよびListenBrainzでのスクロブル（再生履歴の保存）もサポートしています。
@@ -11,7 +15,7 @@ Last.FMおよびListenBrainzでのスクロブル（再生履歴の保存）も�
 ## インストール
 AMWin-RPは **Windows 11 24H2以降** を必要とします。
 
-ビルド済みファイルは[こちら](https://github.com/PKBeam/AMWin-RP/releases)で見つけることができます。
+[元のプロジェクト AMWin-RP のリリース](https://github.com/PKBeam/AMWin-RP/releases)
 
 ### どのリリースを使えばいいですか？
 お使いのPCのプロセッサに合わせて **x64** または **ARM64** を選択してください。

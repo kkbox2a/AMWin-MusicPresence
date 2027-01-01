@@ -1,5 +1,9 @@
+> 이 문서는 원본 프로젝트 AMWin-RP에 대한 안내입니다.
+>
+> **AMWin-MusicPresence** · [설치 안내](README.md) · [최신 버전 다운로드](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest)
+
 # AMWin-RP
-![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README.md) | [日本語](README-JA.md) | [Russian](README-RU.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
+![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README-UPSTREAM.md) | [日本語](README-JA.md) | [Russian](README-RU.md) | [Español de Latinoamérica](README-ES_419.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
 
 Apple Music 네이티브 Windows 앱용 Discord Rich Presence 클라이언트입니다.  
 Last.FM 및 ListenBrainz 스크로블링도 지원합니다.
@@ -11,7 +15,7 @@ Last.FM 및 ListenBrainz 스크로블링도 지원합니다.
 ## 설치
 AMWin-RP는 Windows 11 24H2 이상이 필요합니다.
 
-빌드는 [여기](https://github.com/PKBeam/AMWin-RP/releases)에서 확인할 수 있습니다.
+[원본 AMWin-RP 릴리스](https://github.com/PKBeam/AMWin-RP/releases)
 
 ### 어떤 릴리스를 사용해야 하나요?
 PC 프로세서에 맞게 x64 또는 ARM64를 선택하세요.  

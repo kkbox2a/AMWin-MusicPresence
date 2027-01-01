@@ -1,5 +1,9 @@
+> Esta página describe el proyecto original AMWin-RP.
+>
+> **AMWin-MusicPresence** · [Guía de instalación](README.md) · [Versión más reciente](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest)
+
 # AMWin-RP 
-![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README.md) | [한국어](README-KO.md) | [日本語](README-JA.md) | [Russian](README-RU.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
+![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/total) ![GitHub release (latest by date including pre-releases)](https://img.shields.io/github/downloads-pre/PKBeam/AMWin-RP/latest/total) &nbsp; ([English](README-UPSTREAM.md) | [한국어](README-KO.md) | [日本語](README-JA.md) | [Russian](README-RU.md) | [Español de España](README-ES.md) | [Deutsch](README-DE.md))
 
 Un complemento de presencia enriquecida de Discord (Discord Rich Presence) para la aplicación nativa de Apple Music en Windows.
 También incluyen servicios de *scrobbling* para Last.FM y ListenBrainz.
@@ -11,7 +15,7 @@ También incluyen servicios de *scrobbling* para Last.FM y ListenBrainz.
 ## Requisitos
 AMWin-RP requiere Windows 11 24H2 o una versión posterior.
 
-Las versiones se pueden encontrar [aquí](https://github.com/PKBeam/AMWin-RP/releases).
+[Versiones del proyecto original AMWin-RP](https://github.com/PKBeam/AMWin-RP/releases)
 
 ### ¿Qué versión debo utilizar?
 Elija x64 o ARM64 según el tipo de procesador que tenga su computadora.

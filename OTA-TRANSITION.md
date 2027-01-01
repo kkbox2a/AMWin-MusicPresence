@@ -1,19 +1,37 @@
-# OTA signing transition
+# OTA signing transition and release maintenance
 
-Build with PowerShell 7 and .NET 10 on Windows x64. Use a clean output directory.
-The two builds share desktop state and the Chrome extension ID.
+For installation and update settings, see the [user guide](README.md). For a manual install, use the [latest release](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest). The [original repository](https://github.com/kkbox2a/AMWin-MusicPresence) hosts the source, issues and [changelog](CHANGELOG.md).
 
-|Build|Self verification and signature repair|List, download and install|
+## Update routes
+
+| Installed version | Verify the installed EXE and recover its signature | Find and verify the next update |
 |---|---|---|
-|Before v1.11.5|Original repository, K1|Original repository, K1|
-|v1.11.5 via ./BuildReleases.ps1 -Bridge|Original repository, K1|AMWin-MusicPresence-Releases, K2|
-|v1.12.0 via ./BuildReleases.ps1|AMWin-MusicPresence-Releases, K2|AMWin-MusicPresence-Releases, K2|
+| Before v1.11.5 | Original repository, K1 (where supported) | Original repository, K1 |
+| [v1.11.5 bridge](https://github.com/kkbox2a/AMWin-MusicPresence/releases/tag/v1.11.5) | Original repository, K1 | Release repository, K2 |
+| v1.12.0 and later | Release repository, K2 | Release repository, K2 |
 
-The old client takes the highest parseable version on the first releases page including prereleases. Keep the original repository's v1.11.5 assets available indefinitely. Freeze that release feed after the bridge. Continue development on the original source repository. Do not repurpose its historical tags or put a K2-only update there.
+The bridge and regular builds share desktop settings and the Chrome extension ID. After the bridge restarts, it uses the existing update preferences. For example, an older client can update to v1.11.5 and then directly to [v1.12.1](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/tag/v1.12.1) (Chrome extension 1.1.13). Installing v1.12.0 first is unnecessary.
 
-Use separate release approvals and verify the exact signed files before each upload. For K2, the local PowerShell provider receives -Action Sign -PublicFile PATH -Exe PATH -Tag TAG and must produce the detached .sig file. Keep secrets, backups and local credentials outside the repository. RSA-3072 PSS SHA-256 signs UTF-8 of the canonical tag, LF and uppercase binary SHA-256. Always run --verify against the staged binary. The K1 signature covers only the bridge. Publish the new channel first, with a permanent link to the exact source commit and corresponding GPL source. Check anonymous asset retrieval and signed upgrade selection before exposing the bridge. Keep the old signer available for emergency bridge fixes.
+- **Keep the original release feed frozen.** Older clients select the highest parseable version on the first page, including prereleases. Retain the signed v1.11.5 EXE, signature, checksum, source and historical tags indefinitely. Never publish K2 updates on this feed.
+- **Publish subsequent releases in [AMWin-MusicPresence-Releases](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases).** From v1.11.5 onward, the updater selects the highest non-draft tag on the first API page matching `vMAJOR.MINOR.PATCH` with numeric components, at least v1.12.0 and newer than the running client. A numeric prerelease can be selected even when GitHub marks another release as Latest. A suffix such as `-beta` fails the tag check. Keep unfinished builds in draft.
+- **Manual downloads follow GitHub Latest.** Verify both the Latest links and the version selected by OTA before retiring any EXE.
 
-Run the offline checks from the repository root with the official v1.11.3 and signed v1.12.0 asset directories as arguments. Tests shadow the HTTP handler only in a standalone test assembly. They never start the desktop client, install an update or use private keys.
+## Routine K2 releases
+
+1. Pin the reviewed source commit. Check the regular version in [the project file](AMWin-RichPresence/AMWin-RichPresence.csproj), the [Chrome manifest](Chrome/manifest.json) and the changelog. Use Windows x64, PowerShell 7, .NET 10 and a clean output directory. [BuildReleases.ps1](BuildReleases.ps1) reads the project version. Omit `-Bridge` for every routine release.
+2. With signing approval, use `./BuildReleases.ps1 -Sign -KeyTool $KeyTool` with the reviewed local K2 provider. It receives `-Action Sign -PublicFile PATH -Exe PATH -Tag TAG` and writes the detached `.sig`. Keep credentials, keys and backups outside the repository. The RSA-3072 PSS/SHA-256 signature covers the UTF-8 bytes of the canonical tag, LF and uppercase hexadecimal SHA-256 of the EXE.
+3. Verify the exact staged EXE with `--verify` and its intended tag. Check rejection of a wrong tag. Preserve those exact bytes through publication. Stage `AMWin-MusicPresence.exe`, `AMWin-MusicPresence.exe.sig`, `AMWin-MusicPresence.exe.sha256` and the corresponding GPL source archive. Link the exact original source commit in the release notes.
+4. In an isolated Windows session, check signature recovery with missing and stale sidecars, update selection, restart, retained user preferences and Chrome version reports. Test both the bridge and a previous K2 installation. A cancelled update cannot establish post-restart health. Stop if a check fails.
+5. After release approval and publication, verify anonymous access through the actual GitHub redirects, compare downloaded hashes and signatures to the staged files and confirm the signed upgrade from both routes. Check the [EXE](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest/download/AMWin-MusicPresence.exe), [signature](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest/download/AMWin-MusicPresence.exe.sig) and [checksum](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest/download/AMWin-MusicPresence.exe.sha256) resolve to the same release.
+6. Only after those checks pass, retire superseded K2 EXE assets. Keep the latest K2 EXE and the permanent K1 bridge EXE. Preserve historical signatures for installed clients, checksums, source, release records, tags and local rollback copies.
+
+## Historical transition and offline tests
+
+The one-time rollout published v1.12.0 on K2 before exposing the K1 bridge. Both used [the same source commit](https://github.com/kkbox2a/AMWin-MusicPresence/commit/e5134837ac3b9336ee2c4e2c5554bb548d56801a) with distinct build settings. The `-Bridge` switch selects v1.11.5. Keep the original signer available for separately approved emergencies. Never rebuild or replace the published bridge as part of a routine release.
+
+The [offline probe](tests/OtaTransition/Program.cs) pins historical inputs. Set `$OldDirectory` to the archived official v1.11.3 folder and `$NewDirectory` to the archived signed v1.12.0 folder. Each must contain the original EXE and matching `.exe.sig`. Those historical EXEs are no longer public release assets. If an archive is unavailable, record the probe as blocked. Substituting the latest build would invalidate the test.
+
+Run from the repository root with clean probe output directories. The standalone test assembly simulates HTTP requests without starting the desktop app, installing updates or using private keys. A passing probe covers the historical transition only.
 
 ~~~powershell
 foreach ($role in 'true','false') {
@@ -23,9 +41,3 @@ foreach ($role in 'true','false') {
     if ($LASTEXITCODE) { throw 'Probe failed' }
 }
 ~~~
-
-After K1 signing, test the real signed bridge, missing and stale sidecar repair, the actual GitHub asset redirect, per-user preferences, restart and Chrome reports in an isolated Windows session. A cancelled staged update does not prove post-launch health. Do not publish if these checks fail.
-
-## Latest-only public EXE policy
-
-Direct users to https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/latest/download/AMWin-MusicPresence.exe. Keep the filename stable. For each future K2 release, verify the new Latest link, public hashes, signatures and automatic upgrade before retiring superseded K2 EXE assets. Keep only the latest K2 executable available for manual download. Keep the matching signature available for OTA and preserve version-specific signatures and corresponding source for installed clients. Do not remove the K1 bridge from the frozen original feed. This policy does not affect local rollback copies or Git tags.
