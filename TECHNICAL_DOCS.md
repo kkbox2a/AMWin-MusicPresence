@@ -1,6 +1,6 @@
 # AMWin-MusicPresence 技術架構
 
-本文依據 [v1.12.2 原始碼](AMWin-RichPresence) 與內建 Chrome 擴充功能 1.1.13。安裝與隱私設定見 [README](README.md)，版本差異見[版本紀錄](CHANGELOG.md)。
+本文依據 [v1.12.3 原始碼](AMWin-RichPresence) 與內建 Chrome 擴充功能 1.1.13。安裝與隱私設定見 [README](README.md)，版本差異見[版本紀錄](CHANGELOG.md)。
 
 ## 從播放來源到 Discord
 
@@ -44,7 +44,11 @@ Apple Music 桌面版正在播放時優先於網頁版。若 Apple Music 與 You
 
 [Constants.cs](AMWin-RichPresence/Constants.cs) 定義來源，[Updates.cs](AMWin-RichPresence/Updates.cs) 負責選版、下載、驗簽與替換。從過渡版起，程式在公開 Releases 第一頁選取高於本機且至少為 v1.12.0 的最高合格版本。純數字格式的預發行標籤也可能入選。手動下載則使用 GitHub Latest。
 
-安裝前會用內嵌公鑰驗證版本標籤與 EXE 雜湊的 RSA-PSS/SHA-256 簽章，再核對檔案版本。替換時將舊 EXE 保存為 `.previous`。若替換或建立新程序時拋出例外，程式會嘗試還原。新程序建立後若在初始化期間退出，請依 [README 的復原步驟](README.md#更新後無法啟動) 處理。
+安裝前會用內嵌公鑰驗證版本標籤與 EXE 雜湊的 RSA-PSS/SHA-256 簽章，再核對檔案版本。替換時將舊 EXE 保存為 `.previous`。若替換或建立新程序時拋出例外，程式會嘗試還原。自 v1.12.3 起，安裝前也會驗證執行中的版本並持有其簽章，以供還原。
+
+[UpdateRecovery](AMWin-RichPresence/UpdateRecovery.cs) 只監看本次 OTA 建立的子程序。舊程序在 WPF 關閉並釋放桌面互斥鎖後等待 12 秒。若子程序以非零狀態退出，先在安裝目錄記錄失敗標籤，再嘗試重新取得桌面互斥鎖。若已有其他常駐程序、無法記錄標籤或檔案驗證失敗，便停止還原。驗證通過時，程式以已核對的備份副本及原簽章復原，嘗試修復標準格式的校驗檔，然後只重新啟動一次。觀察期內不會強制終止仍在執行的程式。
+
+自動檢查會略過失敗標籤及以下版本，手動確認重試仍需正常驗簽。舊版首次升到 v1.12.3 不具備這項監看能力。詳見 [README 的復原步驟](README.md#更新後無法啟動)。
 
 [UpdateSchedule](AMWin-RichPresence/UpdateSchedule.cs) 在啟用後等待 15 秒，之後每次檢查完成再等待 12 小時。停用會取消目前排程，替換前也會再次確認該次自動更新仍有效。手動檢查獨立於排程。
 
@@ -57,4 +61,5 @@ Apple Music 桌面版正在播放時優先於網頁版。若 Apple Music 與 You
 | Chrome 換曲、回報、重載 | [tests](tests) 下的 `ytm-*.cjs` 使用模擬環境。實機回歸另需確認播放設定檔與 Discord 觀察結果。 |
 | Windows 媒體管理器、桌面常駐 | [MediaSessions](tests/MediaSessions) 與 [DesktopInstance](tests/DesktopInstance) |
 | Discord 重新連線及清除 | [RpcReconnect](tests/RpcReconnect) |
+| 啟動失敗還原 | [UpdateRecovery](tests/UpdateRecovery/Run.ps1) 使用兩個隔離的測試版本與一次性測試金鑰，模擬更新來源並啟動實際 Windows 子程序。 |
 | OTA 來源、簽章與版本選擇 | [OtaTransition](tests/OtaTransition) 使用固定歷史檔案。新版本另需驗證實際下載、重啟與設定保留。 |

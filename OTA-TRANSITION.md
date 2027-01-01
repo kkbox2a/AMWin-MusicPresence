@@ -16,6 +16,14 @@ The bridge and regular builds share desktop settings and the Chrome extension ID
 - **Publish subsequent releases in [AMWin-MusicPresence-Releases](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases).** From v1.11.5 onward, the updater selects the highest non-draft tag on the first API page matching `vMAJOR.MINOR.PATCH` with numeric components, at least v1.12.0 and newer than the running client. A numeric prerelease can be selected even when GitHub marks another release as Latest. A suffix such as `-beta` fails the tag check. Keep unfinished builds in draft.
 - **Manual downloads follow GitHub Latest.** Verify both the Latest links and the version selected by OTA before retiring any EXE.
 
+## Startup recovery from v1.12.3 onward
+
+The outgoing client owns the recovery window. An older updater cannot monitor its first upgrade to v1.12.3. Keep the original bridge and all historical signatures available. Before replacement, the client verifies both the staged update and the running version, fetching a missing or stale local signature from its own release feed when needed.
+
+After releasing the desktop mutex, the outgoing process watches its specific successor for 12 seconds. A nonzero exit triggers a local failed-version marker and a verified rollback attempt. A normal exit or a process still running at the deadline ends observation. Automatic checks skip the recorded version and lower versions. A higher version remains eligible. A confirmed manual retry still requires normal signature verification.
+
+Run `./tests/UpdateRecovery/Run.ps1` with PowerShell 7 on Windows x64. Regular release builds run it automatically. The test project uses an in-memory disposable signing key and a simulated release feed. Its test binaries and key material must stay outside the release assets.
+
 ## Routine K2 releases
 
 1. Pin the reviewed source commit. Check the regular version in [the project file](AMWin-RichPresence/AMWin-RichPresence.csproj), the [Chrome manifest](Chrome/manifest.json) and the changelog. Use Windows x64, PowerShell 7, .NET 10 and a clean output directory. [BuildReleases.ps1](BuildReleases.ps1) reads the project version. Omit `-Bridge` for every routine release.

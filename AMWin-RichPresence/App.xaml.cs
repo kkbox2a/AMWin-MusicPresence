@@ -450,6 +450,10 @@ namespace AMWin_RichPresence {
                     if (manual) System.Windows.MessageBox.Show(Localisation.Message_UpToDate);
                     return;
                 }
+                if (!manual && Updates.IsPaused(Environment.ProcessPath!, tag)) {
+                    logger?.Log($"Automatic update paused after failed launch: {tag}");
+                    return;
+                }
                 if ((manual || !Prefs.Default.AutomaticInstall) &&
                     System.Windows.MessageBox.Show(string.Format(Localisation.Message_AppUpdate, tag),
                      Localisation.Message_AppUpdate_Title, MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes) return;

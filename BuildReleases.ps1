@@ -6,6 +6,8 @@ $version = ([xml](Get-Content "$project/AMWin-RichPresence.csproj" -Raw)).Projec
 if (@($version).Count -ne 1 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version' }
 $out = Join-Path $PSScriptRoot "artifacts/v$version"
 if (Test-Path "$out/AMWin-MusicPresence.exe.sig") { throw 'Use a fresh output directory; refusing to replace signed artifacts' }
+# Gate desktop releases on real child-process recovery using isolated, disposable fixtures.
+if (!$Bridge) { & "$PSScriptRoot/tests/UpdateRecovery/Run.ps1" -Dotnet $Dotnet }
 & $Dotnet publish $project "-p:OtaBridge=$($Bridge.IsPresent)" -c Release -r win-x64 --self-contained true -o $out -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None
 if ($LASTEXITCODE) { throw 'Publish failed' }
 $file = Join-Path $out 'AMWin-MusicPresence.exe'

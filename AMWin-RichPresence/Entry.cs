@@ -12,11 +12,15 @@ internal static class Entry {
     [STAThread]
     public static int Main(string[] args) {
         if (args.Length == 0 || args[0] == "--open-settings-window" || args[0] == RestartArg) {
-            return DesktopInstance.Run("AMWin.MusicPresence", Array.IndexOf(args, RestartArg) >= 0, signal => {
+            const string scope = "AMWin.MusicPresence";
+            int result = DesktopInstance.Run(scope, Array.IndexOf(args, RestartArg) >= 0, signal => {
                 SettingsRequested = signal;
                 try { App.Main(); }
                 finally { SettingsRequested = null; }
             });
+            // The successor waits for this desktop mutex. Observe it only after release.
+            Updates.FinishRestart(scope);
+            return result;
         }
         // Diagnostics never initialise Discord. Only --art-probe with explicit opt-in can send artwork.
         try {

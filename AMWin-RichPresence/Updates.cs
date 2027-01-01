@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace AMWin_RichPresence;
 
-internal static class Updates {
+internal static partial class Updates {
     const string FileName = "AMWin-MusicPresence.exe";
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) {
         Timeout = TimeSpan.FromMinutes(4), MaxResponseContentBufferSize = 160 * 1024 * 1024
@@ -82,17 +82,20 @@ internal static class Updates {
     }
 
     // Older updaters verified the EXE but did not retain its detached signature.
-    internal static async Task VerifyRunning() {
+    internal static async Task<byte[]> VerifyRunning() {
         var tag = "v" + Version.Parse(Constants.ProgramVersionBase[1..]).ToString(3);
         var exe = Environment.ProcessPath!;
         using var input = File.OpenRead(exe);
         var sig = exe + ".sig";
-        if (File.Exists(sig) && new FileInfo(sig).Length == 384 &&
-            Verify(tag, input, File.ReadAllBytes(sig))) return;
+        if (File.Exists(sig) && new FileInfo(sig).Length == 384) {
+            var local = File.ReadAllBytes(sig);
+            if (Verify(tag, input, local)) return local;
+        }
         input.Position = 0;
         var data = await Download($"{Constants.SelfReleasesUrl}/download/{tag}/{FileName}.sig", 384);
         if (!Verify(tag, input, data)) throw new CryptographicException();
         try { SaveSidecar(sig, data); } catch (IOException) {} catch (UnauthorizedAccessException) {}
+        return data;
     }
 
     // The previous updater may have left its checksum behind. Only refresh an
@@ -140,10 +143,10 @@ internal static class Updates {
                     throw new CryptographicException();
             }
             if (!active()) throw new OperationCanceledException();
-            ReplaceVerified(exe, stage, signature, () => {
-                if (Process.Start(new ProcessStartInfo(exe, Entry.RestartArg) { UseShellExecute = false }) == null)
-                    throw new InvalidOperationException();
-            });
+            var previousTag = "v" + Version.Parse(Constants.ProgramVersionBase[1..]).ToString(3);
+            var previousSignature = await VerifyRunning();
+            if (!active()) throw new OperationCanceledException();
+            InstallAndWatch(exe, stage, tag, signature, previousTag, previousSignature);
         } finally { File.Delete(stage); }
     }
 
