@@ -79,14 +79,18 @@ SHA-256 可用來核對下載內容。自動更新時，AMWin 另以內嵌公鑰
 
 Windows x64、.NET 10 SDK、PowerShell 7 執行 `./BuildReleases.ps1`，輸出在 `artifacts/v版本號`。過渡版以 -Bridge 建置，限原 K1 持有者簽署。新版以 -Sign -KeyTool 指定另行保管的本機簽署工具。兩者均簽署 UTF-8 的版本標籤、換行 LF、完整執行檔的 SHA256 大寫十六進位值。請勿提交私鑰。自行分支需替換公鑰及更新網址，金鑰遺失須重新手動部署信任新公鑰的版本。
 
-詳見 [OTA 信任過渡與發布規範](OTA-TRANSITION.md)。
+參閱[技術架構與回歸測試](TECHNICAL_DOCS.md)及 [OTA 信任過渡與發布規範](OTA-TRANSITION.md)。
 
 ### 診斷參數
 
 診斷參數 `--mode-test` 回傳 0 表示平衡模式、30 表示嚴格模式。`--test` 檢查比對、優先序和版本，`--ui-test` 載入設定介面，`--probe` 只讀播放資訊。`--probe` 回傳 0 代表有歌曲網址及進度，1 缺網址，2 缺進度，3 兩者都缺，10 未匹配，13 發生例外。`--verify v主版.次版.修訂` 用旁邊的 .exe.sig 自我檢查，不能取代首次安裝前的獨立雜湊比對。
 
-## 授權與原作者
+## 授權、原作者與贊助
 
 [GPL-3.0](LICENSE) · [原作者 PKBeam / AMWin-RP](https://github.com/PKBeam/AMWin-RP/tree/v1.6.3)
 
 2026-12-27 由 kkbox2a 從 [AMWin-RP v1.6.3](README-UPSTREAM.md) 修改。修改項目包括 YouTube Music 辨識、Discord 來源切換、獨立設定與捷徑、發行建置及簽章更新。保留上游授權與歷史，其他語言的原始文件僅描述上游版本。
+
+內附的 [Discord RPC](ThirdParty/DiscordRPC/README.md) 源自 Lachee 的 discord-rpc-csharp，保留其 [MIT 授權與著作權聲明](ThirdParty/DiscordRPC/LICENSE)。
+
+本倉庫的 [Ko-fi 贊助連結](https://ko-fi.com/PKBeam) 指向上游 AMWin-RP 原作者 **PKBeam**，款項由原作者收取。
