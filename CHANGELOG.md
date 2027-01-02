@@ -8,6 +8,15 @@
 
 以下按版本號由新到舊排列，日期採 GitHub 發布時間（UTC）。各版的設定與限制記錄當時的行為，現行操作請參閱 [README](README.md)。
 
+## 1.12.5 Apple Music 桌面版換曲更新
+
+2027-01-02 · 正式版 · [v1.12.5 發布說明](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/tag/v1.12.5)
+
+- 收到 Windows 換曲通知後提早查詢歌曲資訊，核對播放器中的歌名、演出者和專輯，降低同曲不同版本連錯專輯的機會。
+- 在記憶體暫存已確認的專輯曲目，讓同專輯換曲更快附上聆聽按鈕。遇到 Windows 暫時回報上一首進度時，忽略不相符的時間資料。
+- 新狀態進入 Discord 傳送佇列時立即通知傳送執行緒，減少重複送出相同活動。好友端顯示時間仍受網路及 Discord 同步影響，部分換曲可能超過 3 秒。
+- Chrome 擴充功能維持 1.1.13，OTA 來源及驗簽方式不變。
+
 ## 1.12.4 YouTube Music 換曲資訊補送
 
 2027-01-01 · 正式版 · [v1.12.4 發布說明](https://github.com/kkbox2a/AMWin-MusicPresence-Releases/releases/tag/v1.12.4)

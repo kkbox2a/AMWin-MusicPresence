@@ -258,6 +258,18 @@ internal static class Entry {
     }
 
     static bool RegressionChecks() {
+        var rp = new DiscordRPC.RichPresence { Details = "Track", State = "Artist",
+            Assets = new DiscordRPC.Assets { LargeImageKey = "album", LargeImageText = "Album" } };
+        var first = AppleMusicDiscordClient.AppleCard.From(rp);
+        if (first != AppleMusicDiscordClient.AppleCard.From(rp)) return false;
+        rp.Buttons = [new DiscordRPC.Button { Label = "Listen", Url = "https://music.apple.com/tw/song/123" }];
+        var linked = AppleMusicDiscordClient.AppleCard.From(rp);
+        if (linked == first) return false;
+        rp.Buttons[0].Url = "https://music.apple.com/tw/song/124";
+        if (linked == AppleMusicDiscordClient.AppleCard.From(rp)) return false;
+        rp.Buttons[0].Url = linked.FirstUrl!;
+        rp.Assets.LargeImageText = "New album";
+        if (linked == AppleMusicDiscordClient.AppleCard.From(rp)) return false;
         var retry = new AppleMusicDiscordClient.LinkRefresh();
         var partial = new AppleMusicDiscordClient.SentTrack("Track", "Artist", "", null, null,
             1, 200, true, true, true, AppleMusicDiscordClient.RPStatusDisplayOptions.SongName);
@@ -337,6 +349,49 @@ internal static class Entry {
         if (Pick("") != null || Pick("Missing") != null ||
             Pick("Live") is not { Duration: 182, Link: "https://music.apple.com/tw/album/song/500?i=101" } ||
             Pick("Studio") is not { Duration: 0, Link: "https://music.apple.com/tw/album/song/500?i=102" }) return false;
+        const long nowTicks = 60 * TimeSpan.TicksPerSecond;
+        const long changed = nowTicks - TimeSpan.TicksPerSecond;
+        if (AppleMusicClientScraper.TimelineDuration(272, 16, changed - 1, changed, nowTicks, 16d / 272) != null ||
+            AppleMusicClientScraper.TimelineDuration(272, 16, changed, changed, nowTicks, 0) != null ||
+            AppleMusicClientScraper.TimelineDuration(0, 0, changed, changed, nowTicks, 0) != null ||
+            AppleMusicClientScraper.TimelineDuration(204, 0, changed, changed, nowTicks, 0) != 204 ||
+            AppleMusicClientScraper.TimelineDuration(204, 3, nowTicks + 1, changed, nowTicks, 0) != null) return false;
+        string? ArtistLink(string url) {
+            var row = new { trackName = "Song", artistName = "Artist", collectionName = "Test", artistId = 19, artistViewUrl = url };
+            using var fixture = System.Text.Json.JsonDocument.Parse(
+                System.Text.Json.JsonSerializer.Serialize(new { results = new[] { row } }));
+            return AppleMusicBrowser.DesktopAlbum(fixture, "Song", "Artist", "Test")?.ArtistLink;
+        }
+        if (ArtistLink("https://music.apple.com/tw/artist/band/19?uo=4") != "https://music.apple.com/tw/artist/band/19" ||
+            ArtistLink("https://music.apple.com/tw/artist/band/20") != null ||
+            ArtistLink("https://music.apple.com.example.com/tw/artist/band/19") != null) return false;
+        using var editions = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new {
+            results = new[] { Row("Night Visions (Deluxe)", 1440860495, 177507),
+                              Row("Night Visions", 1440830132, 177507),
+                              Row("Night Visions (Super Deluxe)", 1641822171, 177507) }
+        }));
+        AppleMusicBrowser.Album? Edition(string name) => AppleMusicBrowser.DesktopAlbum(editions, "Song", "Artist", name);
+        if (Edition("night visions") is not { Link: "https://music.apple.com/tw/album/song/500?i=1440830132",
+            Art: "https://is1-ssl.mzstatic.com/image/thumb/1440830132/600x600bb.jpg" } ||
+            Edition("Night Visions (Deluxe)")?.Link != "https://music.apple.com/tw/album/song/500?i=1440860495" ||
+            Edition("Missing") != AppleMusicBrowser.Ambiguous || Edition("") != AppleMusicBrowser.Ambiguous ||
+            AppleMusicBrowser.DesktopAlbum(editions, "Song", "Another", "Night Visions") != null) return false;
+        var hint = new AppleMusicClientScraper.Hint(100, "tw", "Song", "Artist", "Night Visions",
+            Task.FromResult(Edition("Night Visions")));
+        if (!hint.Matches(300, "tw", "Song", "Artist", "Night Visions") ||
+            hint.Matches(300, "us", "Song", "Artist", "Night Visions") ||
+            hint.Matches(300, "tw", "Other", "Artist", "Night Visions") ||
+            hint.Matches(300, "tw", "Song", "Guest", "Night Visions") ||
+            hint.Matches(300, "tw", "Song", "Artist", "Night Visions (Deluxe)") ||
+            hint.Matches(2601, "tw", "Song", "Artist", "Night Visions")) return false;
+        var warm = AppleMusicBrowser.DesktopCatalog.FromAlbum;
+        if (warm(editions, "500", "Song", "Artist", "Night Visions")?.Link != "https://music.apple.com/tw/album/song/500?i=1440830132" ||
+            warm(editions, "501", "Song", "Artist", "Night Visions") != null ||
+            warm(editions, "500", "Song", "Another", "Night Visions") != null ||
+            warm(editions, "500", "Song", "Artist", "") != null ||
+            warm(editions, "500", "Other", "Artist", "Night Visions") != null ||
+            AppleMusicBrowser.DesktopCatalog.AlbumId("https://music.apple.com.example.org/tw/album/song/500?i=101") != null ||
+            AppleMusicBrowser.DesktopCatalog.AlbumId("https://music.apple.com/tw/song/name/101") != null) return false;
         string? Link(string path) {
             var row = new { trackName = "Song", artistName = "Artist", trackId = 101, collectionId = 500,
                 trackViewUrl = "https://music.apple.com" + path };

@@ -10,7 +10,7 @@
     <ApplicationIcon>Resources\AMWinRP.ico</ApplicationIcon>
     <AssemblyVersion>1.0</AssemblyVersion>
     <AssemblyName>AMWin-MusicPresence</AssemblyName>
-    <Version>1.12.4</Version>
+    <Version>1.12.5</Version>
     <Version Condition="'$(OtaBridge)' == 'true'">1.11.5</Version>
     <DefineConstants Condition="'$(OtaBridge)' == 'true'">$(DefineConstants);OTA_BRIDGE</DefineConstants>
     <FileVersion>$(Version).0</FileVersion>

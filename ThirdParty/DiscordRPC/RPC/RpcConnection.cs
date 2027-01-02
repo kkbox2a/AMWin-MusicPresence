@@ -184,6 +184,8 @@ namespace DiscordRPC.RPC
 				if (command is PresenceCommand presence) latestPresence = presence;
 				_rtqueue.Enqueue(command);
 			}
+            // Wake the existing writer after releasing the queue lock.
+            queueUpdatedEvent.Set();
 		}
 
 		/// <summary>

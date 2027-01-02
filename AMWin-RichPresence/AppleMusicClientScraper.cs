@@ -8,6 +8,8 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Timers;
+using Windows.Media.Control;
+using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 
 namespace AMWin_RichPresence {
 
@@ -83,6 +85,10 @@ namespace AMWin_RichPresence {
         sealed class WebReqFailCounters {
             public int MaxFails = Constants.NumFailedSearchesBeforeAbandon;
 
+            public bool CatalogChecked;
+            public bool AlbumHit;
+            public AppleMusicBrowser.Album? ToWarm;
+            public Task? Pending;
             public int SongDuration = 0;
             public int AlbumArt = 0;
             public int ArtistList = 0;
@@ -96,6 +102,74 @@ namespace AMWin_RichPresence {
         public delegate void RefreshHandler(AppleMusicInfo? newInfo);
         string? lastFmApiKey;
         Timer timer;
+        readonly object refreshGate = new();
+        bool refreshing, pending;
+        Session? session;
+        int generation;
+        long trackEventUtc;
+        int reportedGeneration;
+        readonly AppleMusicBrowser.DesktopCatalog catalog = new();
+
+        // Windows supplies the title and the combined performer/album label
+        // before the UI finishes switching. Overlap the public catalog query
+        // with UI Automation, but require the exact UI identity before use.
+        internal sealed record Hint(long Started, string Region, string Title, string Performer, string Album,
+            Task<AppleMusicBrowser.Album?> Result) {
+            internal bool Matches(long now, string region, string title, string performer, string album) =>
+                now - Started is >= 0 and <= 2500 && Region == region && Title == title &&
+                Performer == performer && Album == album;
+        }
+        private volatile Hint? hint;
+
+        private async Task BeginLookup(Session sender, int ticket) {
+            try {
+                if (sender.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                    return;
+                var media = await sender.TryGetMediaPropertiesAsync();
+                if (ticket != System.Threading.Volatile.Read(ref generation) || !ReferenceEquals(sender, session) ||
+                    string.IsNullOrWhiteSpace(media?.Title) || media.Artist?.Contains(" — ") != true) return;
+                var (artist, album, performer) = ParseSongAlbumArtist(media.Artist, composerAsArtist);
+                var name = performer ?? artist;
+                var region = appleMusicRegion;
+                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(album) ||
+                    currentSong?.SongName == media.Title || catalog.Read(region, media.Title, name, album) != null) return;
+                var last = hint;
+                if (last != null && last.Region == region && last.Title == media.Title &&
+                    last.Performer == name && last.Album == album && !last.Result.IsCompleted) return;
+                var lookup = AppleMusicBrowser.Lookup(media.Title, name, album, region, desktop: true);
+                hint = new Hint(Environment.TickCount64, region, media.Title, name, album, lookup);
+                await lookup;
+            } catch (Exception) { /* The regular UI path handles missing or failed hints. */ }
+        }
+
+        // Media notifications are hints. UI Automation still supplies the
+        // edition, artist and playback state, and polling survives lost events.
+        async void TrackChanged(Session sender, MediaPropertiesChangedEventArgs args) {
+            if (!ReferenceEquals(sender, session)) return;
+            System.Threading.Interlocked.Exchange(ref trackEventUtc, DateTime.UtcNow.Ticks);
+            int ticket = System.Threading.Interlocked.Increment(ref generation);
+            await Task.Delay(45).ConfigureAwait(false);
+            if (ticket != System.Threading.Volatile.Read(ref generation) || !ReferenceEquals(sender, session)) return;
+            _ = BeginLookup(sender, ticket);
+            await Task.Delay(35).ConfigureAwait(false);
+            if (ticket == System.Threading.Volatile.Read(ref generation) && ReferenceEquals(sender, session))
+                Refresh(this, null);
+        }
+
+        async Task ObserveSession() {
+            try {
+                var next = (await MediaSessions.SnapshotAsync()).FirstOrDefault(s =>
+                    s.SourceAppUserModelId.StartsWith("AppleInc.AppleMusicWin_", StringComparison.OrdinalIgnoreCase));
+                if (ReferenceEquals(next, session)) return;
+                var old = session;
+                session = null;
+                if (old != null) old.MediaPropertiesChanged -= TrackChanged;
+                if (next != null) next.MediaPropertiesChanged += TrackChanged;
+                session = next;
+            } catch (Exception ex) {
+                logger?.Log("Apple media notification unavailable: " + ex.GetType().Name);
+            }
+        }
         RefreshHandler refreshHandler;
         AppleMusicInfo? currentSong;
         public bool composerAsArtist; // for classical music, treat composer (not performer) as artist
@@ -129,12 +203,31 @@ namespace AMWin_RichPresence {
         }
 
         public async void Refresh(object? source, ElapsedEventArgs? e) {
-            try {
-                await GetAppleMusicInfo();
-            } catch (Exception ex) {
-                logger?.Log($"Something went wrong while scraping: {ex}");
+            lock (refreshGate) {
+                if (refreshing) { pending = true; return; }
+                refreshing = true;
             }
-            refreshHandler(currentSong);
+            while (true) {
+                int ticket = System.Threading.Volatile.Read(ref generation);
+                try {
+                    await GetAppleMusicInfo();
+                    if (ticket == System.Threading.Volatile.Read(ref generation)) {
+                        refreshHandler(currentSong);
+                        if (ticket != reportedGeneration && currentSong is { IsPaused: false } song) {
+                            reportedGeneration = ticket;
+                            long elapsed = (DateTime.UtcNow.Ticks - System.Threading.Interlocked.Read(ref trackEventUtc))
+                                / TimeSpan.TicksPerMillisecond;
+                            logger?.Log($"Apple notification to refresh: {elapsed}ms, link={song.SongUrl != null}, art={song.CoverArtUrl != null}, albumHit={webReqFails.AlbumHit}");
+                        }
+                    }
+                } catch (Exception ex) {
+                    logger?.Log($"Something went wrong while scraping: {ex}");
+                }
+                lock (refreshGate) {
+                    if (!pending) { refreshing = false; return; }
+                    pending = false;
+                }
+            }
         }
 
         public async Task GetAppleMusicInfo() {
@@ -143,6 +236,7 @@ namespace AMWin_RichPresence {
             foreach (var p in amProcesses) {
                 p.Dispose();
             }
+            if (processIds.Count != 0 || session != null) await ObserveSession();
             if (processIds.Count == 0) {
                 logger?.Log("Could not find an AppleMusic.exe process");
                 currentSong = null;
@@ -295,6 +389,7 @@ namespace AMWin_RichPresence {
             var currentTimeElement = songFieldsPanel?.FindFirstChild(cf => cf.ByAutomationId("CurrentTime"));
             var remainingDurationElement = songFieldsPanel?.FindFirstChild(cf => cf.ByAutomationId("Duration"));
 
+            var previousStart = currentSong.PlaybackStart;
             // use the Apple Music timestamps, if visible
             if (currentTimeElement != null && remainingDurationElement != null) {
                 currentTime = ParseTimeString(currentTimeElement!.Name);
@@ -304,11 +399,31 @@ namespace AMWin_RichPresence {
                 currentSong.PlaybackEnd = DateTime.UtcNow + new TimeSpan(0, 0, remainingDuration ?? 0);
             }
 
-            // potentially slow HTTP request
-            // wait up to 2s for the req to finish
-            var work = DoWebScrapes(webScraper, progress, currentSong, webReqFails);
-            if (await Task.WhenAny(work, Task.Delay(2000)) == work) await work;
-            else _ = ObserveLateRequest(work);
+            var song = currentSong;
+            if (song.SongDuration == null && session != null && string.IsNullOrEmpty(lastFmApiKey)) {
+                try {
+                    var media = await session.TryGetMediaPropertiesAsync();
+                    var timeline = session.GetTimelineProperties();
+                    if (media?.Title == song.SongName && timeline.StartTime == TimeSpan.Zero)
+                        song.SongDuration = TimelineDuration(timeline.EndTime.TotalSeconds,
+                            timeline.Position.TotalSeconds, timeline.LastUpdatedTime.UtcTicks,
+                            System.Threading.Interlocked.Read(ref trackEventUtc), DateTime.UtcNow.Ticks, progress);
+                } catch (Exception) { /* Fall back to the existing duration lookup. */ }
+            }
+            SetProgress(song, progress, previousStart);
+            if (webReqFails.Pending is { IsCompleted: false }) return;
+            var work = DoWebScrapes(webScraper, song, webReqFails, songPerformer ?? songArtist);
+            webReqFails.Pending = work;
+            // Do not hold an already complete card for optional artist/lyrics
+            // requests. On a cold catalog give the track URL a bounded head start.
+            int budget = song.SongUrl == null ? 1250 : 0;
+            if (work.IsCompleted || (budget > 0 && await Task.WhenAny(work, Task.Delay(budget)) == work)) await work;
+            else _ = ObserveLateRequest(work, song);
+            if (song.PlaybackStart == null) SetProgress(song, progress, previousStart);
+            if (!song.IsPaused && webReqFails.ToWarm is { } album) {
+                webReqFails.ToWarm = null;
+                _ = catalog.Warm(appleMusicRegion, album);
+            }
         }
 
 
@@ -320,15 +435,78 @@ namespace AMWin_RichPresence {
                 _ => previous == null || current == null || previous == current
             };
 
-        private async Task ObserveLateRequest(Task work) {
-            try { await work; }
+        private async Task ObserveLateRequest(Task work, AppleMusicInfo song) {
+            var before = (song.SongDuration, song.SongUrl, song.CoverArtUrl, song.ArtistUrl);
+            try {
+                await work;
+                if (ReferenceEquals(song, currentSong) &&
+                    before != (song.SongDuration, song.SongUrl, song.CoverArtUrl, song.ArtistUrl))
+                    Refresh(this, null);
+            }
             catch (Exception ex) { logger?.Log("Apple metadata lookup failed: " + ex.GetType().Name); }
         }
 
-        // A request can finish after the two-second UI budget. Keep all writes
-        // scoped to the track and retry counters that started this lookup.
-        private async Task DoWebScrapes(AppleMusicWebScraper webScraper, double? progress,
-            AppleMusicInfo song, WebReqFailCounters failures) {
+        // Apple can report the new title while the timeline still belongs
+        // to the previous track. Ignore stale timestamps and a lagging slider.
+        internal static int? TimelineDuration(double duration, double position, long updated,
+            long trackEvent, long now, double? progress) =>
+            duration is >= 1 and <= 86400 && position >= 0 && position < duration &&
+            updated >= trackEvent && updated <= now && now - updated <= 2 * TimeSpan.TicksPerSecond &&
+            progress is double p && Math.Abs(p * duration - position) <= 2
+                ? (int)Math.Round(duration) : null;
+
+        private static void SetProgress(AppleMusicInfo song, double? progress, DateTime? previousStart) {
+            if (song.SongDuration != null && progress is double songProgressPercent) {
+                int currentTime = (int)(songProgressPercent * song.SongDuration);
+                song.CurrentTime = currentTime;
+                // Discord compares millisecond timestamps. Preserve the anchor
+                // during ordinary slider jitter, but refresh it after a seek.
+                var now = DateTime.UtcNow;
+                var start = AppleMusicBrowser.SampleStart(now, previousStart, currentTime, song.SongDuration.Value)
+                    ?? now.AddSeconds(-currentTime);
+                song.PlaybackStart = start;
+                song.PlaybackEnd = start.AddSeconds(song.SongDuration.Value);
+            }
+        }
+
+        private async Task DoWebScrapes(AppleMusicWebScraper webScraper,
+            AppleMusicInfo song, WebReqFailCounters failures, string performer) {
+            if (!failures.CatalogChecked && !string.IsNullOrWhiteSpace(performer) &&
+                !string.IsNullOrWhiteSpace(song.SongAlbum)) {
+                failures.CatalogChecked = true;
+                try {
+                    string region = appleMusicRegion;
+                    var match = catalog.Read(region, song.SongName, performer, song.SongAlbum);
+                    failures.AlbumHit = match != null;
+                    var early = hint;
+                    if (match == null && early?.Matches(Environment.TickCount64, region, song.SongName, performer, song.SongAlbum) == true) {
+                        hint = null;
+                        match = await early.Result;
+                    } else {
+                        match ??= await AppleMusicBrowser.Lookup(song.SongName, performer, song.SongAlbum, region, desktop: true);
+                    }
+                    if (!ReferenceEquals(song, currentSong)) return;
+                    if (match != null) {
+                        // Do not replace a missing or disputed track with a different edition.
+                        song.SongUrl = match.Link;
+                        song.ArtistUrl = match.ArtistLink;
+                        if (!failures.AlbumHit) failures.ToWarm = match;
+                        // A single performer needs no second HTML search. Keep
+                        // the structured artist lookup for collaborations.
+                        if (match.ArtistLink != null && performer.IndexOfAny([',', '&', '、', '，', ';']) < 0)
+                            song.ArtistList = [performer];
+                        failures.SongUrl = failures.MaxFails;
+                        if (string.IsNullOrEmpty(lastFmApiKey)) {
+                            song.CoverArtUrl = match.Art;
+                            failures.AlbumArt = failures.MaxFails;
+                            if (match.Duration > 0) song.SongDuration ??= (int)Math.Round(match.Duration);
+                        }
+                    }
+                } catch (Exception ex) {
+                    logger?.Log("Apple catalog unavailable: " + ex.GetType().Name);
+                    if (!ReferenceEquals(song, currentSong)) return;
+                }
+            }
 
             // web query for song duration if we don't have it
             if (song.SongDuration == null && failures.SongDuration < failures.MaxFails) {
@@ -344,19 +522,6 @@ namespace AMWin_RichPresence {
                 }
                 song.SongDuration = ParseTimeString(result);
             }
-
-            if (song.SongDuration != null && progress is double songProgressPercent) {
-                int currentTime = (int)(songProgressPercent * song.SongDuration);
-                int remainingDuration = (int)((1 - songProgressPercent) * song.SongDuration);
-
-                song.CurrentTime = currentTime;
-                song.PlaybackStart = DateTime.UtcNow - new TimeSpan(0, 0, (int)currentTime);
-                song.PlaybackEnd = DateTime.UtcNow + new TimeSpan(0, 0, (int)remainingDuration);
-            }
-
-            // ================================================
-            //  Get song cover art  
-            // ------------------------------------------------
 
             if (song.CoverArtUrl == null && failures.AlbumArt<failures.MaxFails) {
                 var result = await webScraper.GetAlbumArtUrl();

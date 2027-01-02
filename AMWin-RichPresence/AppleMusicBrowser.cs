@@ -23,7 +23,7 @@ internal sealed class AppleMusicBrowser {
     private static extern bool IsIconic(IntPtr hwnd);
 
     private record Player(string Key, double Position, double Duration, bool Selected, bool Minimized = false);
-    internal record Album(string? Art, string? Link, double Duration, string Name);
+    internal record Album(string? Art, string? Link, double Duration, string Name, string? ArtistLink = null);
     private (string Title, string Artist, string Album, string Region) track;
     private DateTime lastSeen;
     private readonly CatalogRequest catalog = new();
@@ -157,12 +157,79 @@ internal sealed class AppleMusicBrowser {
     private static string Field(JsonElement row, string name) =>
         row.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
 
-    private static async Task<Album?> Lookup(string title, string artist, string collection, string region) {
+    internal static async Task<Album?> Lookup(string title, string artist, string collection, string region, bool desktop = false) {
         if (!Regex.IsMatch(region, @"\A[a-zA-Z]{2}\z") || title.Length + artist.Length > 300) return null;
         var term = Uri.EscapeDataString(artist + " " + title);
         var url = $"https://itunes.apple.com/search?media=music&entity=song&country={region}&limit=10&term={term}";
         using var json = JsonDocument.Parse(await http.GetStringAsync(url));
-        return SelectAlbum(json, title, artist, collection);
+        return desktop ? DesktopAlbum(json, title, artist, collection) : SelectAlbum(json, title, artist, collection);
+    }
+
+    // One bounded album snapshot for desktop playback. Only warm the album
+    // identified by a verified track link. Never guess the next queue item.
+    internal sealed class DesktopCatalog {
+        private readonly object gate = new();
+        private (string region, string id, long until, JsonDocument? data) snapshot;
+        private long nextRequest;
+        private int revision;
+
+        internal static string? AlbumId(string? url) {
+            if (url == null || !Origin(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+            var m = Regex.Match(uri.PathAndQuery, @"\A/(?:[a-zA-Z]{2}/)?album/(?:[^/]+/)?([1-9][0-9]*)/?\?i=[1-9][0-9]*\z");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
+        internal static Album? FromAlbum(JsonDocument data, string id, string title, string artist, string collection) {
+            if (string.IsNullOrWhiteSpace(collection)) return null;
+            var hit = SelectAlbum(data, title, artist, collection, includeArtist: true);
+            return hit?.Art != null && hit.Duration > 0 && AlbumId(hit.Link) == id ? hit : null;
+        }
+
+        internal Album? Read(string region, string title, string artist, string collection) {
+            lock (gate) {
+                if (snapshot.data == null || snapshot.region != region || Environment.TickCount64 >= snapshot.until)
+                    return null;
+                return FromAlbum(snapshot.data, snapshot.id, title, artist, collection);
+            }
+        }
+
+        internal async Task Warm(string region, Album match) {
+            var id = AlbumId(match.Link);
+            if (id == null || !Regex.IsMatch(region, @"\A[a-zA-Z]{2}\z") || match.Name.EndsWith(" - Single")) return;
+            int ticket;
+            lock (gate) {
+                var now = Environment.TickCount64;
+                if (now < nextRequest || (snapshot.region == region && snapshot.id == id && now < snapshot.until)) return;
+                nextRequest = now + 15000;
+                ticket = ++revision;
+            }
+            try {
+                var url = $"https://itunes.apple.com/lookup?id={id}&entity=song&country={region}&limit=100";
+                var data = JsonDocument.Parse(await http.GetStringAsync(url).ConfigureAwait(false));
+                lock (gate) {
+                    if (ticket != revision) { data.Dispose(); return; }
+                    snapshot.data?.Dispose();
+                    snapshot = (region, id, Environment.TickCount64 + 1800000, data);
+                }
+            } catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException) {
+                // Speculative metadata only. A miss uses the normal exact track lookup.
+            }
+        }
+    }
+
+    // Null means no catalog evidence (e.g. a localized title). If the catalog
+    // identifies the track but not the edition, never use a generic first hit.
+    internal static readonly Album Ambiguous = new(null, null, 0, "");
+    internal static Album? DesktopAlbum(JsonDocument json, string title, string artist, string collection) {
+        var exact = SelectAlbum(json, title, artist, collection, includeArtist: true);
+        if (exact != null) return exact;
+        if (json.RootElement.ValueKind == JsonValueKind.Object &&
+            json.RootElement.TryGetProperty("results", out var rows) && rows.ValueKind == JsonValueKind.Array &&
+            rows.EnumerateArray().Any(row => row.ValueKind == JsonValueKind.Object &&
+                Clean(Field(row, "trackName")).Equals(Clean(title), StringComparison.OrdinalIgnoreCase) &&
+                Clean(Field(row, "artistName")).Equals(Clean(artist), StringComparison.OrdinalIgnoreCase)))
+            return Ambiguous;
+        return null;
     }
 
     // An album link needs the track's i parameter even when it is not first.
@@ -189,7 +256,15 @@ internal sealed class AppleMusicBrowser {
         return song ? path : path + "?i=" + track;
     }
 
-    internal static Album? SelectAlbum(JsonDocument json, string title, string artist, string collection) {
+    private static string? ArtistLink(JsonElement row) {
+        var link = Field(row, "artistViewUrl");
+        if (!Origin(link) || !Uri.TryCreate(link, UriKind.Absolute, out var uri)) return null;
+        var match = Regex.Match(uri.AbsolutePath, @"\A/(?:[a-zA-Z]{2}/)?artist/(?:[^/]+/)?([1-9][0-9]*)/?\z");
+        return match.Success && row.TryGetProperty("artistId", out var id) && id.ToString() == match.Groups[1].Value
+            ? uri.GetLeftPart(UriPartial.Path) : null;
+    }
+
+    internal static Album? SelectAlbum(JsonDocument json, string title, string artist, string collection, bool includeArtist = false) {
         if (json.RootElement.ValueKind != JsonValueKind.Object ||
             !json.RootElement.TryGetProperty("results", out var rows) || rows.ValueKind != JsonValueKind.Array) return null;
         Album? result = null;
@@ -203,7 +278,7 @@ internal sealed class AppleMusicBrowser {
             double seconds = row.TryGetProperty("trackTimeMillis", out var time) && time.ValueKind == JsonValueKind.Number &&
                 time.TryGetDouble(out var ms) && ms is > 0 and <= 86400000 ? ms/1000 : 0;
             var candidate = new Album(Artwork(art) ? art.Replace("100x100bb.jpg","600x600bb.jpg") : null,
-                SongLink(link, row), seconds, Field(row, "collectionName"));
+                SongLink(link, row), seconds, Field(row, "collectionName"), includeArtist ? ArtistLink(row) : null);
             // Different editions may have identical titles and artists.
             if (result != null && result != candidate) return null;
             result = candidate;

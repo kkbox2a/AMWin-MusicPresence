@@ -171,7 +171,17 @@ internal class AppleMusicDiscordClient {
                     bool enriched = resend.Record(sent, current, now);
                     sent = current;
                     if (enriched || retry) logger?.Log(enriched ? "YouTube link added" : "YouTube link refresh");
-                } else client.SetPresence(rp);
+                } else {
+                    // Discord may normalize artwork keys in its ACK. Compare the
+                    // requested card, not the server-mutated copy, on each poll.
+                    var card = AppleCard.From(rp);
+                    if (isConnected && card == appleSent) return;
+                    if (isConnected && (card.Title != appleSent?.Title || card.Artist != appleSent?.Artist))
+                        System.Threading.Interlocked.Exchange(ref pendingAck,
+                            new AppleAck(card.Title, card.Artist, Environment.TickCount64));
+                    client.SetPresence(rp);
+                    appleSent = card;
+                }
                 cleared = false;
                 // the IPC pipe can be down while the client keeps retrying, e.g. Discord
                 // restarting, or the pipe dropping along with a dock change
@@ -191,6 +201,21 @@ internal class AppleMusicDiscordClient {
         enabled = true;
         InitClient();
     }
+    private sealed record AppleAck(string? Title, string? Artist, long Started);
+    private AppleAck? pendingAck;
+    private volatile AppleCard? appleSent;
+    internal sealed record AppleCard(string? Title, string? Artist, string? LargeKey, string? LargeText,
+        string? SmallKey, StatusDisplayType Display, ulong? Start, ulong? End,
+        string? FirstLabel, string? FirstUrl, string? SecondLabel, string? SecondUrl) {
+        internal static AppleCard From(RichPresence rp) {
+            var first = rp.Buttons?.ElementAtOrDefault(0);
+            var second = rp.Buttons?.ElementAtOrDefault(1);
+            return new(rp.Details, rp.State, rp.Assets?.LargeImageKey, rp.Assets?.LargeImageText,
+                rp.Assets?.SmallImageKey, rp.StatusDisplay, rp.Timestamps?.StartUnixMilliseconds,
+                rp.Timestamps?.EndUnixMilliseconds, first?.Label, first?.Url, second?.Label, second?.Url);
+        }
+    }
+
     internal sealed record SentTrack(string Title, string Artist, string Album, string? Image, string? Link,
         long? Start, long? End, bool Small, bool Large, bool ShowAlbum, RPStatusDisplayOptions Display);
     // A text-only IPC update can reach Discord before the video ID. Repeat only
@@ -223,6 +248,8 @@ internal class AppleMusicDiscordClient {
         if (!enabled || cleared) return;
         client?.ClearPresence();
         sent = null;
+        appleSent = null;
+        System.Threading.Interlocked.Exchange(ref pendingAck, null);
         resend.Reset(false, 0);
         cleared = true;
     }
@@ -255,8 +282,16 @@ internal class AppleMusicDiscordClient {
             }
         }
         client = new DiscordRpcClient(discordClientID, pipe: pipe, logger: logger);
-        // YouTube already deduplicates above. Let the two bounded refreshes pass.
-        if (YouTube) client.SkipIdenticalPresence = false;
+        // Compare outgoing cards before the library merges incoming ACK fields.
+        client.SkipIdenticalPresence = false;
+        client.OnError += (_, _) => appleSent = null;
+        if (!YouTube) client.OnPresenceUpdate += (_, message) => {
+            var pending = System.Threading.Volatile.Read(ref pendingAck);
+            if (pending == null || message.Presence?.Details != pending.Title || message.Presence?.State != pending.Artist)
+                return;
+            if (ReferenceEquals(System.Threading.Interlocked.CompareExchange(ref pendingAck, null, pending), pending))
+                logger?.Log($"Apple RPC reply observed after {Environment.TickCount64 - pending.Started}ms");
+        };
         client.OnReady += (_, _) => isConnected = true;
         client.OnConnectionFailed += (_, _) => isConnected = false;
         client.OnClose += (_, _) => isConnected = false;
@@ -264,6 +299,8 @@ internal class AppleMusicDiscordClient {
     }
     private void DeinitClient() {
         sent = null;
+        appleSent = null;
+        System.Threading.Interlocked.Exchange(ref pendingAck, null);
         resend.Reset(false, 0);
         isConnected = false;
         if (client != null) {

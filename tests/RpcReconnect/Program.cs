@@ -34,6 +34,15 @@ foreach (bool youtube in new[] { false, true })
         if (label == "shutdown")
         {
             pipe.Sent.Clear();
+            // The writer is idle after READY. A real track change should wake
+            // it immediately instead of waiting for the one-second idle poll.
+            var send = Stopwatch.StartNew();
+            Set("live-change");
+            bool prompt = SpinWait.SpinUntil(() => pipe.Sent.Contains("live-change"), 1500)
+                && send.ElapsedMilliseconds < 500;
+            Console.WriteLine($"Connected update {send.ElapsedMilliseconds}ms {(prompt ? "PASS" : "FAIL")}");
+            if (!prompt) Environment.ExitCode = 1;
+            pipe.Sent.Clear();
             client.Deinitialize();
             bool cleared = SpinWait.SpinUntil(() => pipe.Sent.Contains("close"), 4000)
                 && string.Join(",", pipe.Sent) == "clear,close";
